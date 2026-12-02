@@ -3,6 +3,7 @@
 import type { Celda, Manos, OpcionesFormato, OpcionesGrafica, SerieGrafica, TipoGrafica } from "./herramientas.ts";
 import { textoDeRango, textoDelLibro, type DatosHoja } from "./libroTexto.ts";
 import { latexAPng } from "./ecuaciones.ts";
+import { columnaALetras } from "./a1.ts";
 
 const LIMITE_MS = 20_000;
 const MAX_VALORES_DEVUELTOS = 500;
@@ -86,8 +87,19 @@ function aplicarOpciones(grafica: Excel.Chart, hoja: Excel.Worksheet, o: Opcione
  * Hace falta porque Excel reajusta el alto de las filas al cambiar la fuente o escribir, y las
  * imágenes no lo siguen: en la prueba del 1 dic 2026 quedaron varias filas más abajo, sobre las tablas.
  */
+/** Alto con que se ve la ecuación: el mayor entre el que reporta Excel y el de la PNG en puntos 1:1. */
+function altoVisible(f: Excel.Shape): number {
+  const px = /px (\d+)x(\d+)/.exec(f.altTextTitle ?? "");
+  return Math.max(f.height, px ? Number(px[2]) : 0);
+}
+
+function anchoVisible(f: Excel.Shape): number {
+  const px = /px (\d+)x(\d+)/.exec(f.altTextTitle ?? "");
+  return Math.max(f.width, px ? Number(px[1]) : 0);
+}
+
 async function reacomodar(ctx: Excel.RequestContext, hoja: Excel.Worksheet): Promise<number> {
-  hoja.shapes.load("items/name,items/height");
+  hoja.shapes.load("items/name,items/height,items/width,items/altTextTitle");
   await ctx.sync();
   const ecuaciones = hoja.shapes.items.filter((f) => f.name.startsWith("ec "));
   if (!ecuaciones.length) return 0;
@@ -98,7 +110,8 @@ async function reacomodar(ctx: Excel.RequestContext, hoja: Excel.Worksheet): Pro
   });
   await ctx.sync();
   ecuaciones.forEach((f, i) => {
-    if (celdas[i].height < f.height + 6) celdas[i].format.rowHeight = Math.min(409, f.height + 6);
+    const alto = altoVisible(f) + 6;
+    if (celdas[i].height < alto) celdas[i].format.rowHeight = Math.min(409, alto);
   });
   await ctx.sync();
   for (const r of celdas) r.load(["top", "left"]);
@@ -339,6 +352,7 @@ export class ManosExcel implements Manos {
         const forma = hoja.shapes.addImage(png);
         forma.name = nombre;
         forma.altTextDescription = latex; // así leer_libro puede decir qué ecuación es
+        forma.altTextTitle = `px ${anchoPx}x${altoPx}`; // tamaño lógico (sin el doble de nitidez), margen de seguridad para la fila
         await ctx.sync();
         // En el iPad la imagen entra con el tamaño de la PNG (dibujada al doble): se fija el tamaño
         // después de insertarla y se mide el real antes de ajustar la fila (prueba del 1 dic 2026).
@@ -349,10 +363,10 @@ export class ManosExcel implements Manos {
         forma.left = ancla.left + 2;
         forma.top = ancla.top + 3;
         await ctx.sync();
-        forma.load(["width", "height"]);
+        forma.load(["width", "height", "altTextTitle"]);
         await ctx.sync();
-        const anchoReal = forma.width;
-        const altoReal = forma.height;
+        const anchoReal = anchoVisible(forma);
+        const altoReal = altoVisible(forma);
         const altoFila = Math.min(409, Math.max(ancla.height, altoReal + 6));
         await reacomodar(ctx, hoja); // ajusta esta fila y vuelve a alinear todas las ecuaciones de la hoja
 
@@ -373,10 +387,11 @@ export class ManosExcel implements Manos {
   }
 
   /**
-   * Imagen de cómo quedó cada hoja con gráficas o ecuaciones (máximo 2 hojas), para la revisión
-   * visual del final. Usa Range.getImage (ExcelApi 1.7); está por comprobar si incluye las imágenes.
+   * Revisión del acomodo por geometría (la imagen de un rango no incluye gráficas ni ecuaciones,
+   * prueba del 1 dic 2026): qué celdas con contenido tapa cada gráfica o ecuación, qué objetos se
+   * enciman entre sí y qué celdas muestran «###» por columna angosta. Devuelve una línea por problema.
    */
-  async capturas(): Promise<{ hoja: string; png: string; rango: string }[]> {
+  async revisarAcomodo(): Promise<string[]> {
     return conLimite(
       Excel.run(async (ctx) => {
         const hojas = ctx.workbook.worksheets;
@@ -384,29 +399,88 @@ export class ManosExcel implements Manos {
         await ctx.sync();
         const datos = hojas.items.map((h) => {
           const usado = h.getUsedRangeOrNullObject();
-          usado.load(["address", "rowCount", "columnCount"]);
-          h.charts.load("items/name");
-          h.shapes.load("items/name");
+          usado.load(["address", "rowIndex", "columnIndex", "rowCount", "columnCount", "text", "valueTypes"]);
+          h.charts.load("items/name,items/left,items/top,items/width,items/height");
+          h.shapes.load("items/name,items/left,items/top,items/width,items/height,items/altTextTitle");
           return { h, usado };
         });
         await ctx.sync();
-        const elegidas = datos
-          .filter((d) => !d.usado.isNullObject && (d.h.charts.items.length > 0 || d.h.shapes.items.some((f) => f.name.startsWith("ec "))))
-          .slice(0, 2);
-        const resultados: { hoja: string; png: string; rango: string }[] = [];
-        for (const d of elegidas) {
-          // Se amplía a la derecha y abajo para incluir las gráficas, que van fuera de las tablas.
-          const filasExtra = Math.max(0, Math.min(150, d.usado.rowCount + 20) - d.usado.rowCount);
-          const columnasExtra = Math.max(0, Math.min(40, d.usado.columnCount + 14) - d.usado.columnCount);
-          const rango = d.usado.getResizedRange(filasExtra, columnasExtra);
-          rango.load("address");
-          const imagen = rango.getImage();
+        const problemas: string[] = [];
+        for (const { h, usado } of datos) {
+          if (usado.isNullObject) continue;
+          // Celdas con «###»: número que no cabe en la columna.
+          const angostas: string[] = [];
+          usado.text.forEach((fila, i) =>
+            fila.forEach((t, j) => {
+              if (/^#+$/.test(String(t)) && usado.valueTypes[i][j] === "Double") angostas.push(`${columnaALetras(usado.columnIndex + j + 1)}${usado.rowIndex + i + 1}`);
+            }),
+          );
+          if (angostas.length) problemas.push(`Hoja «${h.name}»: columna angosta, se ve «###» en ${angostas.slice(0, 10).join(", ")}${angostas.length > 10 ? "…" : ""}.`);
+
+          type Objeto = { nombre: string; x1: number; y1: number; x2: number; y2: number; ancla?: string };
+          const objetos: Objeto[] = [
+            ...h.charts.items.map((g) => ({ nombre: `gráfica «${g.name}»`, x1: g.left, y1: g.top, x2: g.left + g.width, y2: g.top + g.height })),
+            ...h.shapes.items
+              .filter((f) => f.name.startsWith("ec "))
+              .map((f) => ({
+                nombre: `ecuación de ${f.name.slice(3)}`,
+                x1: f.left,
+                y1: f.top,
+                x2: f.left + f.width,
+                y2: f.top + f.height,
+                ancla: f.name.slice(3),
+              })),
+          ];
+          if (!objetos.length) continue;
+
+          // Posición de columnas y filas para pasar de puntos a celdas.
+          const nColumnas = Math.min(120, usado.columnIndex + usado.columnCount + 40);
+          const nFilas = Math.min(600, usado.rowIndex + usado.rowCount + 80);
+          const columnas = Array.from({ length: nColumnas }, (_, i) => h.getCell(0, i).load(["left", "width"]));
+          const filas = Array.from({ length: nFilas }, (_, i) => h.getCell(i, 0).load(["top", "height"]));
           await ctx.sync();
-          resultados.push({ hoja: d.h.name, png: imagen.value, rango: rango.address });
+          const indice = (lista: { inicio: number; fin: number }[], v: number) => {
+            const i = lista.findIndex((c) => v < c.fin);
+            return i < 0 ? lista.length - 1 : i;
+          };
+          const cols = columnas.map((c) => ({ inicio: c.left, fin: c.left + c.width }));
+          const rows = filas.map((f) => ({ inicio: f.top, fin: f.top + f.height }));
+          const cubiertos = objetos.map((o) => {
+            const c1 = indice(cols, o.x1 + 1);
+            const c2 = indice(cols, o.x2 - 1);
+            const r1 = indice(rows, o.y1 + 1);
+            const r2 = indice(rows, o.y2 - 1);
+            const rango = h.getRangeByIndexes(r1, c1, r2 - r1 + 1, c2 - c1 + 1);
+            rango.load(["address", "formulas", "rowIndex", "columnIndex"]);
+            return rango;
+          });
+          await ctx.sync();
+          objetos.forEach((o, k) => {
+            const r = cubiertos[k];
+            const ocupadas: string[] = [];
+            r.formulas.forEach((fila, i) =>
+              fila.forEach((v, j) => {
+                const celda = `${columnaALetras(r.columnIndex + j + 1)}${r.rowIndex + i + 1}`;
+                if (v !== "" && v !== null && celda !== o.ancla) ocupadas.push(celda);
+              }),
+            );
+            if (ocupadas.length) {
+              problemas.push(
+                `Hoja «${h.name}»: la ${o.nombre} (sobre ${r.address.split("!").pop()}) tapa celdas con contenido: ${ocupadas.slice(0, 12).join(", ")}${ocupadas.length > 12 ? "…" : ""}.`,
+              );
+            }
+          });
+          for (let a = 0; a < objetos.length; a++) {
+            for (let b = a + 1; b < objetos.length; b++) {
+              const p = objetos[a];
+              const q = objetos[b];
+              if (p.x1 < q.x2 && q.x1 < p.x2 && p.y1 < q.y2 && q.y1 < p.y2) problemas.push(`Hoja «${h.name}»: la ${p.nombre} se encima con la ${q.nombre}.`);
+            }
+          }
         }
-        return resultados;
+        return problemas;
       }),
-      "captura",
+      "revisar acomodo",
     );
   }
 

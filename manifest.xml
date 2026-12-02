@@ -4,11 +4,11 @@
            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
            xsi:type="TaskPaneApp">
   <Id>e081a542-369c-41b6-b068-86887bd58efe</Id>
-  <Version>0.0.1.0</Version>
+  <Version>0.5.0.0</Version>
   <ProviderName>Uso personal</ProviderName>
   <DefaultLocale>es-MX</DefaultLocale>
-  <DisplayName DefaultValue="Bot Excel iPad" />
-  <Description DefaultValue="Panel que resuelve y revisa trabajos de Excel con Claude. Fase F0: prueba de plataforma." />
+  <DisplayName DefaultValue="CVE" />
+  <Description DefaultValue="Resuelve y revisa trabajos de Excel con Claude: fórmulas, ecuaciones, formato y gráficas." />
   <IconUrl DefaultValue="https://franciscosolismartinez12-jpg.github.io/bot-excel-ipad/iconos/icono-32.png" />
   <HighResolutionIconUrl DefaultValue="https://franciscosolismartinez12-jpg.github.io/bot-excel-ipad/iconos/icono-64.png" />
   <SupportUrl DefaultValue="https://github.com/franciscosolismartinez12-jpg/bot-excel-ipad" />

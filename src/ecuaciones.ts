@@ -11,7 +11,7 @@ import "mathjax-full/js/input/tex/ams/AmsConfiguration.js";
 import "mathjax-full/js/input/tex/newcommand/NewcommandConfiguration.js";
 
 const EX_PX = 8; // 1ex en píxeles al dibujar (≈ letra de 16 px)
-const NITIDEZ = 2; // se dibuja al doble para que no se vea borrosa en el iPad
+const NITIDEZ = 2; // se dibuja al doble para que se vea nítida en la pantalla del iPad
 
 let documento: any = null;
 let adaptador: any = null;

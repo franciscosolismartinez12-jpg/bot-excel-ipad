@@ -54,16 +54,21 @@ export interface Dependencias {
   dormir(ms: number, senal: AbortSignal): Promise<void>;
   costo(uso: Uso, modelo: string): number;
   alCambio(b: Bitacora): void;
-  /** Imágenes de cómo quedó el libro, para una revisión visual al final (opcional). */
-  capturas?(): Promise<Imagen[]>;
+  /** Problemas de acomodo medidos en el libro (gráficas o ecuaciones que tapan celdas, etc.). Opcional. */
+  revisarAcomodo?(): Promise<string[]>;
 }
 
-export const MENSAJE_REVISION_VISUAL =
-  "Revisión visual: estas imágenes muestran cómo quedó cada hoja con gráficas o ecuaciones. Revisa SOLO el acomodo: " +
-  "gráficas que tapen tablas, texto u otras gráficas; ecuaciones (imágenes) que tapen celdas con texto o números o queden lejos de su paso; " +
-  "texto cortado. Si hay algo mal, corrígelo (editar_grafica con otra celda_ancla siguiendo la regla de ubicación; escribir_ecuacion en otra " +
-  "celda y borrar_ecuacion en la anterior). No cambies cálculos. Si las imágenes no muestran gráficas ni ecuaciones, dilo y no muevas nada a ciegas. " +
-  "Al acabar responde TERMINADO: con una línea de lo que corregiste o «sin cambios».";
+export const MAX_RONDAS_ACOMODO = 2;
+
+export function mensajeAcomodo(problemas: string[]): string {
+  return (
+    "Revisión del acomodo (medida por el panel con las posiciones reales en la hoja):\n" +
+    problemas.map((p) => `- ${p}`).join("\n") +
+    "\nCorrige SOLO el acomodo, sin cambiar cálculos: mueve gráficas con editar_grafica (otra celda_ancla según la regla de ubicación); " +
+    "si una ecuación tapa celdas, escríbela en otra celda libre con escribir_ecuacion y borra la anterior con borrar_ecuacion, o mueve el " +
+    "contenido tapado; ensancha columnas con «###» con dar_formato (autoajustar_columnas). Al acabar responde TERMINADO: con una línea de lo que corregiste."
+  );
+}
 
 const ESPERAS_REINTENTO = [2000, 5000, 15000];
 const MAX_EVENTOS = 400;
@@ -117,7 +122,7 @@ export class Orquestador {
   private pedidoDetener = false;
   private pedidoRepetir = false;
   private marca = 0;
-  private revisionHecha = false;
+  private rondasAcomodo = 0;
   private resumenPrincipal = "";
   private d: Dependencias;
   private topes: Topes;
@@ -285,24 +290,25 @@ export class Orquestador {
 
       if (!r.herramientas.length) {
         const terminado = /TERMINADO\s*:\s*([\s\S]*)/i.exec(r.texto);
-        if (terminado && this.d.capturas && !this.revisionHecha && !this.topeAlcanzado()) {
-          this.revisionHecha = true;
-          this.resumenPrincipal = terminado[1].trim();
-          const imagenes = await this.d.capturas().catch((e) => {
-            this.evento("aviso", `No se pudo tomar la imagen del libro: ${(e as Error).message}`);
-            return [] as Imagen[];
+        if (terminado && this.d.revisarAcomodo && this.rondasAcomodo < MAX_RONDAS_ACOMODO && !this.topeAlcanzado()) {
+          if (!this.rondasAcomodo) this.resumenPrincipal = terminado[1].trim();
+          this.rondasAcomodo++;
+          const problemas = await this.d.revisarAcomodo().catch((e) => {
+            this.evento("aviso", `No se pudo revisar el acomodo: ${(e as Error).message}`);
+            return [] as string[];
           });
-          if (imagenes.length) {
-            this.evento("aviso", `Revisión visual del acomodo con ${imagenes.length} imagen(es).`);
-            this.d.conversacion.recordar(MENSAJE_REVISION_VISUAL, imagenes);
+          if (problemas.length) {
+            this.evento("aviso", `Revisión del acomodo: ${problemas.length} problema(s). ${problemas.join(" ")}`.slice(0, 600));
+            this.d.conversacion.recordar(mensajeAcomodo(problemas));
             await this.guardar();
             continue;
           }
+          this.evento("aviso", "Revisión del acomodo: sin problemas.");
         }
         if (terminado) {
           const ultimo = terminado[1].trim();
           const resumen = this.resumenPrincipal
-            ? `${this.resumenPrincipal}${ultimo && ultimo !== this.resumenPrincipal ? `\n\nRevisión visual: ${ultimo}` : ""}`
+            ? `${this.resumenPrincipal}${ultimo && ultimo !== this.resumenPrincipal ? `\n\nAcomodo: ${ultimo}` : ""}`
             : ultimo;
           return this.fin("terminado", "trabajo hecho", resumen);
         }

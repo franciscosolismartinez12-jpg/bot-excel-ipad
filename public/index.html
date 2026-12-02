@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <!-- GitHub Pages no permite cabeceras: la política de seguridad va aquí. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com https://*.microsoft.com https://*.office.net https://*.office.com; connect-src 'self' https://api.anthropic.com https://*.microsoft.com https://*.office.net https://*.office.com https://*.live.com https://*.microsoftonline.com https://*.oaspapps.com; frame-src https://*.microsoft.com https://*.office.net https://*.office.com https://*.live.com https://*.oaspapps.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' https: data:; object-src 'none'; base-uri 'self'" />
-  <title>Bot Excel iPad</title>
+  <title>CVE</title>
   <link rel="stylesheet" href="__CSS__" />
   <!-- El código propio va primero para que la consola capture cualquier fallo al cargar office.js. -->
   <script src="__APP_JS__"></script>
@@ -14,7 +14,7 @@
 <body>
   <header class="fijo">
     <div class="fila">
-      <h1>Bot Excel iPad</h1>
+      <h1>CVE</h1>
       <span class="sub">v<span id="version">__VERSION__</span></span>
     </div>
     <div class="fila botones">
@@ -28,9 +28,7 @@
     <p id="estado" class="estado">Cargando Office…</p>
     <p id="nota" class="nota"></p>
     <p id="contadores" class="ayuda"></p>
-    <div id="resultado" class="resultado" hidden></div>
-    <div id="capturas" class="capturas" title="Imagen que vio Claude en la revisión visual"></div>
-    <label class="archivo">📷 Adjuntar foto(s) del problema (opcional)
+    <div id="resultado" class="resultado" hidden></div>    <label class="archivo">📷 Adjuntar foto(s) del problema (opcional)
       <input id="imagenes" type="file" accept="image/*" multiple />
     </label>
     <div id="lista-imagenes" class="miniaturas"></div>

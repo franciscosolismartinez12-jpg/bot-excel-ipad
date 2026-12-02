@@ -179,18 +179,28 @@ describe("orquestador", () => {
     assert.deepEqual(inciertas(b), []);
   });
 
-  it("hace una revisión visual al final si hay capturas", async () => {
+  it("revisa el acomodo al final y pide corregir lo medido", async () => {
     const { orq, b, d } = armar([
       respuesta({ texto: "TERMINADO: resolví todo" }),
       respuesta({ parada: "tool_use", herramientas: [h("a", "editar_grafica", { hoja: "H", nombre_grafica: "G" })] }),
       respuesta({ texto: "TERMINADO: moví la gráfica" }),
     ]);
-    d.capturas = async () => [{ nombre: "H.png", tipo: "image/jpeg", datos: "AAAA" }];
+    const rondas = [["la gráfica «G» tapa celdas con contenido: B3"], []];
+    d.revisarAcomodo = async () => rondas.shift() ?? [];
     const final = await orq.ejecutar();
     assert.equal(final.estado, "terminado");
     assert.equal(final.contadores.llamadas, 3);
-    assert.match(final.resumen, /resolví todo[\s\S]*Revisión visual: moví la gráfica/);
-    assert.ok(b.eventos.some((e) => /Revisión visual/.test(e.texto)));
+    assert.match(final.resumen, /resolví todo[\s\S]*Acomodo: moví la gráfica/);
+    assert.ok(b.eventos.some((e) => /Revisión del acomodo: 1 problema/.test(e.texto)));
+    assert.ok(b.eventos.some((e) => /Revisión del acomodo: sin problemas/.test(e.texto)));
+  });
+
+  it("no gasta otra llamada si el acomodo está bien", async () => {
+    const { orq, d } = armar([respuesta({ texto: "TERMINADO: listo" })]);
+    d.revisarAcomodo = async () => [];
+    const final = await orq.ejecutar();
+    assert.equal(final.contadores.llamadas, 1);
+    assert.equal(final.resumen, "listo");
   });
 
   it("no ejecuta respuestas cortadas y falla si se repite", async () => {
