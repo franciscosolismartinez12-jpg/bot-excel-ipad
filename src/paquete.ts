@@ -86,6 +86,7 @@ export const INSTRUCCIONES_DEL_PANEL = `## Herramientas de esta versión del pan
   - En una iteración o tanteo, el paso muestra la ecuación de iteración, la sustitución de la primera iteración, la línea «(tabla de iteraciones en la hoja del problema, filas X a Y)» y el valor final que converge.
   - Empieza la memoria con un paso «Datos» (datos con unidades) y termínala con un paso «Resultados» (resumen con unidades).
   - Si rehaces la memoria, primero limpiar_desarrollo.
+- Comprobaciones obligatorias: todo resultado se verifica en la hoja con una fórmula independiente (por ejemplo, el gasto con Manning usando el tirante obtenido, o la condición crítica con el tirante crítico), con la diferencia y la conclusión =IF(ABS(dif)<tol,"Cumple","No cumple"). Si algo no cumple, corrígelo antes de terminar. La memoria lleva un paso «Comprobaciones» con cada sustitución y su conclusión, antes del paso «Resultados». En el resumen final di qué se comprobó y si todo cumple.
 - Al revisar un trabajo, revisa también el acomodo: si una gráfica tapa tablas u otra gráfica, muévela con editar_grafica (nueva celda_ancla según la regla de ubicación).
 - En tablas (iteraciones, paso directo) los encabezados llevan rótulos de texto con la fórmula y la unidad (p. ej. «Rh = A/P [m]»).
 - Las iteraciones o tanteos (p. ej. tirante normal o crítico) se hacen en una tabla de iteraciones con fórmulas, o con una columna de valores de prueba y una celda que indique el que cumple; nunca resuelvas tú el número.
