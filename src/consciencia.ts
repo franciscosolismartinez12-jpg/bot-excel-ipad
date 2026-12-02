@@ -60,8 +60,17 @@ export class ConscienciaClaude implements Conversacion {
     });
   }
 
-  recordar(texto: string): void {
-    this.mensajes.push({ role: "user", content: [{ type: "text", text: texto }] });
+  recordar(texto: string, imagenes: Imagen[] = []): void {
+    this.mensajes.push({
+      role: "user",
+      content: [
+        ...imagenes.map((im) => ({
+          type: "image" as const,
+          source: { type: "base64" as const, media_type: im.tipo, data: im.datos },
+        })),
+        { type: "text" as const, text: texto },
+      ],
+    });
   }
 
   private parametros() {

@@ -157,7 +157,7 @@ function armar(guion: Guion, opciones: { url?: () => string; alEjecutar?: (o: Or
     alCambio: () => {},
   };
   orq = new Orquestador(d, TOPES_POR_DEFECTO, b);
-  return { orq, b, resultados, ejecutadas };
+  return { orq, b, d, resultados, ejecutadas };
 }
 
 const h = (id: string, nombre: string, entrada: unknown = {}) => ({ id: `toolu_${id}`, nombre, entrada });
@@ -177,6 +177,20 @@ describe("orquestador", () => {
     assert.equal(resultados[0].length, 2);
     assert.ok(b.eventos.some((e) => e.tipo === "nota" && e.texto === "leo y escribo"));
     assert.deepEqual(inciertas(b), []);
+  });
+
+  it("hace una revisión visual al final si hay capturas", async () => {
+    const { orq, b, d } = armar([
+      respuesta({ texto: "TERMINADO: resolví todo" }),
+      respuesta({ parada: "tool_use", herramientas: [h("a", "editar_grafica", { hoja: "H", nombre_grafica: "G" })] }),
+      respuesta({ texto: "TERMINADO: moví la gráfica" }),
+    ]);
+    d.capturas = async () => [{ nombre: "H.png", tipo: "image/jpeg", datos: "AAAA" }];
+    const final = await orq.ejecutar();
+    assert.equal(final.estado, "terminado");
+    assert.equal(final.contadores.llamadas, 3);
+    assert.match(final.resumen, /resolví todo[\s\S]*Revisión visual: moví la gráfica/);
+    assert.ok(b.eventos.some((e) => /Revisión visual/.test(e.texto)));
   });
 
   it("no ejecuta respuestas cortadas y falla si se repite", async () => {

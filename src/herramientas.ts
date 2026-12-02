@@ -56,10 +56,13 @@ export interface Manos {
   crearGrafica(hoja: string, tipo: TipoGrafica, opciones: OpcionesGrafica): Promise<string>;
   editarGrafica(hoja: string, nombre: string, opciones: OpcionesGrafica): Promise<string>;
   escribirEcuacion(hoja: string, celda: string, latex: string): Promise<string>;
+  borrarEcuacion(hoja: string, celda: string): Promise<string>;
 }
 
 export const LIMITES = { leer: 5000, escribir: 500, formato: 2000, series: 10 };
-export const ESCRIBEN = new Set(["escribir_celdas", "dar_formato", "crear_hoja", "crear_grafica", "editar_grafica", "escribir_ecuacion"]);
+export const ESCRIBEN = new Set([
+  "escribir_celdas", "dar_formato", "crear_hoja", "crear_grafica", "editar_grafica", "escribir_ecuacion", "borrar_ecuacion",
+]);
 
 const s = (description: string) => ({ type: "string", description });
 /**
@@ -194,6 +197,11 @@ export function definiciones(paquete: Paquete) {
       }),
     },
     {
+      name: "borrar_ecuacion",
+      description: "Borra la ecuación (imagen) anclada en una celda. Para moverla: escríbela en la celda nueva y borra la anterior.",
+      input_schema: objeto({ hoja: s("Nombre exacto de la hoja."), celda: s("Celda donde está anclada, p. ej. A20.") }),
+    },
+    {
       name: "crear_hoja",
       description: "Crea una hoja nueva con ese nombre. Si ya existe, avisa y no la duplica.",
       input_schema: objeto({ nombre: s("Nombre de la hoja (máx. 31 caracteres, sin : \\ / ? * [ ]).") }),
@@ -303,6 +311,9 @@ export function validar(nombre: string, entrada: unknown, paquete: Paquete): str
       if (e.latex.length > 1000) return "La ecuación es demasiado larga (máx. 1000 caracteres); divídela.";
       return validarAncla(e.celda, true)?.replace("celda_ancla", "celda") ?? null;
     }
+    case "borrar_ecuacion":
+      if (!esTexto(e.hoja)) return "Falta «hoja».";
+      return validarAncla(e.celda, true)?.replace("celda_ancla", "celda") ?? null;
     case "crear_hoja":
       if (!esTexto(e.nombre)) return "Falta «nombre».";
       if (e.nombre.length > 31 || /[:\\/?*[\]]/.test(e.nombre)) return "Nombre de hoja no válido (máx. 31 caracteres, sin : \\ / ? * [ ]).";
@@ -363,6 +374,8 @@ export async function despachar(nombre: string, entrada: unknown, manos: Manos, 
       return manos.editarGrafica(e.hoja, e.nombre_grafica, opcionesGrafica(e));
     case "escribir_ecuacion":
       return manos.escribirEcuacion(e.hoja, e.celda, e.latex);
+    case "borrar_ecuacion":
+      return manos.borrarEcuacion(e.hoja, e.celda);
     case "consultar_referencia":
       return paquete.fichas[e.nombre];
     default:

@@ -89,6 +89,7 @@ header.fijo {
 .resultado.fallido, .resultado.detenido { border-left: 4px solid var(--rojo); }
 .miniaturas { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .miniaturas img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid var(--borde); }
+.capturas img { display: block; width: 100%; margin: 6px 0; border: 1px solid var(--borde); border-radius: 6px; background: #fff; }
 .etiqueta { display: block; font-size: 13px; color: var(--tenue); margin: 10px 0 2px; }
 details { border-top: 1px solid var(--borde); padding: 10px 0; }
 summary { font-weight: 600; min-height: 32px; cursor: pointer; }

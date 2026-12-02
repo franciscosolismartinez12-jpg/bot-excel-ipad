@@ -54,7 +54,16 @@ export interface Dependencias {
   dormir(ms: number, senal: AbortSignal): Promise<void>;
   costo(uso: Uso, modelo: string): number;
   alCambio(b: Bitacora): void;
+  /** Imágenes de cómo quedó el libro, para una revisión visual al final (opcional). */
+  capturas?(): Promise<Imagen[]>;
 }
+
+export const MENSAJE_REVISION_VISUAL =
+  "Revisión visual: estas imágenes muestran cómo quedó cada hoja con gráficas o ecuaciones. Revisa SOLO el acomodo: " +
+  "gráficas que tapen tablas, texto u otras gráficas; ecuaciones (imágenes) que tapen celdas con texto o números o queden lejos de su paso; " +
+  "texto cortado. Si hay algo mal, corrígelo (editar_grafica con otra celda_ancla siguiendo la regla de ubicación; escribir_ecuacion en otra " +
+  "celda y borrar_ecuacion en la anterior). No cambies cálculos. Si las imágenes no muestran gráficas ni ecuaciones, dilo y no muevas nada a ciegas. " +
+  "Al acabar responde TERMINADO: con una línea de lo que corregiste o «sin cambios».";
 
 const ESPERAS_REINTENTO = [2000, 5000, 15000];
 const MAX_EVENTOS = 400;
@@ -108,6 +117,8 @@ export class Orquestador {
   private pedidoDetener = false;
   private pedidoRepetir = false;
   private marca = 0;
+  private revisionHecha = false;
+  private resumenPrincipal = "";
   private d: Dependencias;
   private topes: Topes;
   readonly b: Bitacora;
@@ -274,7 +285,27 @@ export class Orquestador {
 
       if (!r.herramientas.length) {
         const terminado = /TERMINADO\s*:\s*([\s\S]*)/i.exec(r.texto);
-        if (terminado) return this.fin("terminado", "trabajo hecho", terminado[1].trim());
+        if (terminado && this.d.capturas && !this.revisionHecha && !this.topeAlcanzado()) {
+          this.revisionHecha = true;
+          this.resumenPrincipal = terminado[1].trim();
+          const imagenes = await this.d.capturas().catch((e) => {
+            this.evento("aviso", `No se pudo tomar la imagen del libro: ${(e as Error).message}`);
+            return [] as Imagen[];
+          });
+          if (imagenes.length) {
+            this.evento("aviso", `Revisión visual del acomodo con ${imagenes.length} imagen(es).`);
+            this.d.conversacion.recordar(MENSAJE_REVISION_VISUAL, imagenes);
+            await this.guardar();
+            continue;
+          }
+        }
+        if (terminado) {
+          const ultimo = terminado[1].trim();
+          const resumen = this.resumenPrincipal
+            ? `${this.resumenPrincipal}${ultimo && ultimo !== this.resumenPrincipal ? `\n\nRevisión visual: ${ultimo}` : ""}`
+            : ultimo;
+          return this.fin("terminado", "trabajo hecho", resumen);
+        }
         const fallido = /FALLIDO\s*:\s*([\s\S]*)/i.exec(r.texto);
         if (fallido) return this.fin("fallido", fallido[1].trim() || "Claude no pudo cumplirlo");
         sinCierre++;

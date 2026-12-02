@@ -49,5 +49,5 @@ export interface Conversacion {
   iniciar(textoInicial: string, imagenes?: Imagen[]): void;
   llamar(senal: AbortSignal): Promise<Respuesta>;
   responder(resultados: ResultadoHerramienta[]): void;
-  recordar(texto: string): void;
+  recordar(texto: string, imagenes?: Imagen[]): void;
 }

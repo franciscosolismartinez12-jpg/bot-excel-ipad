@@ -6,6 +6,12 @@ const LADO_MAXIMO = 1568; // por encima de esto la API la reduce igual
 const CALIDAD_JPEG = 0.85;
 export const MAX_IMAGENES = 5;
 
+/** Reduce una imagen que ya viene en base64 (por ejemplo, la que devuelve Excel de un rango). */
+export async function reducirBase64(datos: string, tipo: string, nombre: string): Promise<Imagen> {
+  const binario = Uint8Array.from(atob(datos), (c) => c.charCodeAt(0));
+  return reducirImagen(new File([binario], nombre, { type: tipo }));
+}
+
 export async function reducirImagen(archivo: File): Promise<Imagen> {
   const mapa = await createImageBitmap(archivo);
   const escala = Math.min(1, LADO_MAXIMO / Math.max(mapa.width, mapa.height));

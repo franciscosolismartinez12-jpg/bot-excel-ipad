@@ -131,7 +131,7 @@ export class ManosExcel implements Manos {
         for (const u of usados) {
           u.usado.load(["address", "cellCount"]);
           u.graficas.load("items/name,items/chartType,items/title/text");
-          u.formas.load("items/name");
+          u.formas.load("items/name,items/altTextDescription");
         }
         await ctx.sync();
         // Solo se cargan celdas de hojas razonables; las enormes van en resumen con menos datos.
@@ -148,7 +148,9 @@ export class ManosExcel implements Manos {
             formatos: vacia ? [] : (u.usado.numberFormat as string[][]),
             graficas: [
               ...u.graficas.items.map((g) => `${g.name}: ${g.chartType}, título «${g.title.text ?? ""}»`),
-              ...u.formas.items.filter((f) => f.name.startsWith("ec ")).map((f) => `Ecuación (imagen) en ${f.name.slice(3)}`),
+              ...u.formas.items
+                .filter((f) => f.name.startsWith("ec "))
+                .map((f) => `Ecuación (imagen) en ${f.name.slice(3)}: ${f.altTextDescription || "(LaTeX no guardado)"}`),
             ],
             combinadas: [],
           };
@@ -291,17 +293,25 @@ export class ManosExcel implements Manos {
     return conLimite(
       Excel.run(async (ctx) => {
         const hoja = await hojaExistente(ctx, nombreHoja);
-        const grafica = hoja.charts.getItemOrNullObject(nombre);
+        // En el iPad la búsqueda directa por nombre falló aunque el nombre era el que daba leer_libro
+        // (1 dic 2026): se busca en la lista, sin distinguir espacios ni mayúsculas, o por el título.
+        hoja.charts.load("items/name,items/title/text");
         await ctx.sync();
-        if (grafica.isNullObject) {
-          hoja.charts.load("items/name");
-          await ctx.sync();
-          throw new Error(`No hay gráfica «${nombre}» en ${nombreHoja}. Gráficas: ${hoja.charts.items.map((g) => g.name).join(", ") || "ninguna"}.`);
+        const limpio = (t: string | null | undefined) => (t ?? "").normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+        const buscado = limpio(nombre);
+        const grafica =
+          hoja.charts.items.find((g) => limpio(g.name) === buscado) ??
+          hoja.charts.items.find((g) => limpio(g.title.text) === buscado) ??
+          hoja.charts.items.find((g) => limpio(g.name).includes(buscado) || limpio(g.title.text).includes(buscado));
+        if (!grafica) {
+          throw new Error(
+            `No hay gráfica «${nombre}» en ${nombreHoja}. Gráficas: ${hoja.charts.items.map((g) => `«${g.name}» (título «${g.title.text ?? ""}»)`).join(", ") || "ninguna"}.`,
+          );
         }
         if (o.series) await ponerSeries(ctx, grafica, nombreHoja, o.series);
         aplicarOpciones(grafica, hoja, o);
         await ctx.sync();
-        return `Gráfica «${nombre}» actualizada.`;
+        return `Gráfica «${grafica.name}» actualizada.`;
       }),
       "editar_grafica",
     );
@@ -328,6 +338,7 @@ export class ManosExcel implements Manos {
 
         const forma = hoja.shapes.addImage(png);
         forma.name = nombre;
+        forma.altTextDescription = latex; // así leer_libro puede decir qué ecuación es
         await ctx.sync();
         // En el iPad la imagen entra con el tamaño de la PNG (dibujada al doble): se fija el tamaño
         // después de insertarla y se mide el real antes de ajustar la fila (prueba del 1 dic 2026).
@@ -358,6 +369,60 @@ export class ManosExcel implements Manos {
         );
       }),
       "escribir_ecuacion",
+    );
+  }
+
+  /**
+   * Imagen de cómo quedó cada hoja con gráficas o ecuaciones (máximo 2 hojas), para la revisión
+   * visual del final. Usa Range.getImage (ExcelApi 1.7); está por comprobar si incluye las imágenes.
+   */
+  async capturas(): Promise<{ hoja: string; png: string; rango: string }[]> {
+    return conLimite(
+      Excel.run(async (ctx) => {
+        const hojas = ctx.workbook.worksheets;
+        hojas.load("items/name");
+        await ctx.sync();
+        const datos = hojas.items.map((h) => {
+          const usado = h.getUsedRangeOrNullObject();
+          usado.load(["address", "rowCount", "columnCount"]);
+          h.charts.load("items/name");
+          h.shapes.load("items/name");
+          return { h, usado };
+        });
+        await ctx.sync();
+        const elegidas = datos
+          .filter((d) => !d.usado.isNullObject && (d.h.charts.items.length > 0 || d.h.shapes.items.some((f) => f.name.startsWith("ec "))))
+          .slice(0, 2);
+        const resultados: { hoja: string; png: string; rango: string }[] = [];
+        for (const d of elegidas) {
+          // Se amplía a la derecha y abajo para incluir las gráficas, que van fuera de las tablas.
+          const filasExtra = Math.max(0, Math.min(150, d.usado.rowCount + 20) - d.usado.rowCount);
+          const columnasExtra = Math.max(0, Math.min(40, d.usado.columnCount + 14) - d.usado.columnCount);
+          const rango = d.usado.getResizedRange(filasExtra, columnasExtra);
+          rango.load("address");
+          const imagen = rango.getImage();
+          await ctx.sync();
+          resultados.push({ hoja: d.h.name, png: imagen.value, rango: rango.address });
+        }
+        return resultados;
+      }),
+      "captura",
+    );
+  }
+
+  async borrarEcuacion(nombreHoja: string, celda: string): Promise<string> {
+    return conLimite(
+      Excel.run(async (ctx) => {
+        const hoja = await hojaExistente(ctx, nombreHoja);
+        hoja.shapes.load("items/name");
+        await ctx.sync();
+        const nombre = `ec ${celda.toUpperCase()}`;
+        const formas = hoja.shapes.items.filter((f) => f.name === nombre);
+        formas.forEach((f) => f.delete());
+        await ctx.sync();
+        return formas.length ? `Ecuación de ${nombreHoja}!${celda} borrada.` : `No había ecuación en ${nombreHoja}!${celda}.`;
+      }),
+      "borrar_ecuacion",
     );
   }
 

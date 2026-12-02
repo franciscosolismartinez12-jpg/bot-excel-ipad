@@ -10,7 +10,7 @@ import { ManosExcel } from "./manosExcel.ts";
 import { Orquestador, TOPES_POR_DEFECTO, nuevaBitacora, type Bitacora, type Topes } from "./orquestador.ts";
 import { analizarPaquete, type Paquete } from "./paquete.ts";
 import { costoUsd } from "./precios.ts";
-import { MAX_IMAGENES, reducirImagen } from "./imagenes.ts";
+import { MAX_IMAGENES, reducirBase64, reducirImagen } from "./imagenes.ts";
 import { latexAPng } from "./ecuaciones.ts";
 import type { Imagen } from "./tipos.ts";
 
@@ -231,6 +231,22 @@ async function ejecutar(reanudar: boolean): Promise<void> {
         }),
       costo: costoUsd,
       alCambio: pintar,
+      capturas: async () => {
+        await manos.reacomodarEcuaciones().catch(() => 0);
+        const crudas = await manos.capturas();
+        const listas: Imagen[] = [];
+        for (const c of crudas) listas.push(await reducirBase64(c.png, "image/png", `${c.hoja}.png`));
+        $("capturas").replaceChildren(
+          ...listas.map((im) => {
+            const img = document.createElement("img");
+            img.src = `data:${im.tipo};base64,${im.datos}`;
+            img.alt = im.nombre;
+            return img;
+          }),
+        );
+        consola.info(`Revisión visual: ${crudas.map((c) => c.rango).join(", ") || "ninguna hoja con gráficas o ecuaciones"}.`);
+        return listas;
+      },
     },
     topes(),
     b,
