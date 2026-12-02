@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- GitHub Pages no permite cabeceras: la política de seguridad va aquí. F0 la pone a prueba. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com https://*.microsoft.com https://*.office.net https://*.office.com; connect-src 'self' https://api.anthropic.com https://*.microsoft.com https://*.office.net https://*.office.com https://*.live.com https://*.microsoftonline.com https://*.oaspapps.com; frame-src https://*.microsoft.com https://*.office.net https://*.office.com https://*.live.com https://*.oaspapps.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' https: data:; object-src 'none'; base-uri 'self'" />
+  <title>Bot Excel iPad</title>
+  <link rel="stylesheet" href="__CSS__" />
+  <!-- El código propio va primero para que la consola capture cualquier fallo al cargar office.js. -->
+  <script src="__APP_JS__"></script>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Bot Excel iPad</h1>
+    <p class="sub">Fase F0 · prueba de plataforma · versión <span id="version">__VERSION__</span></p>
+    <p id="estado-office" class="estado">Cargando Office…</p>
+  </header>
+
+  <section>
+    <h2>1. Excel</h2>
+    <button id="btn-a1" class="principal">Escribir «prueba» en A1</button>
+    <button id="btn-500">Escribir 500 celdas (tiempo)</button>
+    <button id="btn-prop">Propiedades de 5 000 celdas (tiempo)</button>
+    <button id="btn-edicion">Prueba de celda en edición</button>
+    <p class="ayuda">Celda en edición: toca el botón y, antes de que acabe la cuenta de 8 s, entra a editar cualquier celda (doble toque) y no la confirmes.</p>
+  </section>
+
+  <section>
+    <h2>2. Clave de la API</h2>
+    <p id="clave-estado" class="estado">Sin clave guardada.</p>
+    <input id="clave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí tu clave (sk-ant-…)" />
+    <button id="btn-guardar-clave">Guardar clave</button>
+    <button id="btn-borrar-clave" class="secundario">Borrar clave</button>
+  </section>
+
+  <section>
+    <h2>3. Llamada a Claude en flujo</h2>
+    <button id="btn-api" class="principal">Probar llamada</button>
+    <button id="btn-cancelar" class="peligro" disabled>Cancelar llamada</button>
+    <pre id="salida-api" class="salida"></pre>
+  </section>
+
+  <section>
+    <h2>4. Almacenamiento y archivos</h2>
+    <button id="btn-cuota-ls">Medir cuota de localStorage</button>
+    <button id="btn-cuota-idb">Medir cuota de IndexedDB</button>
+    <label class="archivo">Elegir un archivo de prueba
+      <input id="archivo" type="file" accept=".txt,text/plain" />
+    </label>
+  </section>
+
+  <section>
+    <h2>5. Consola</h2>
+    <p class="ayuda">Aquí queda todo lo que pasa, incluidos los errores. Al terminar las pruebas, copia el texto y pégalo en el chat.</p>
+    <button id="btn-copiar" class="principal">Copiar consola</button>
+    <button id="btn-limpiar" class="secundario">Limpiar consola</button>
+    <textarea id="consola-texto" readonly rows="6"></textarea>
+    <div id="consola" class="consola" aria-live="polite"></div>
+  </section>
+</body>
+</html>

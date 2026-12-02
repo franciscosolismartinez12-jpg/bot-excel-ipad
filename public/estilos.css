@@ -1,0 +1,76 @@
+:root {
+  --fondo: #ffffff;
+  --texto: #1b1b1b;
+  --tenue: #5c5c5c;
+  --borde: #d0d0d0;
+  --verde: #107c41;
+  --rojo: #b3261e;
+  --caja: #f4f4f4;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #1e1e1e;
+    --texto: #f0f0f0;
+    --tenue: #b0b0b0;
+    --borde: #444;
+    --verde: #3fb877;
+    --rojo: #ff8a80;
+    --caja: #2a2a2a;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 15px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+.sub, .ayuda { color: var(--tenue); font-size: 13px; margin: 4px 0; }
+.estado { font-weight: 600; margin: 6px 0; }
+section { border-top: 1px solid var(--borde); padding: 12px 0; }
+button, .archivo {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 6px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--caja);
+  color: var(--texto);
+  font: inherit;
+  text-align: center;
+}
+button.principal { background: var(--verde); border-color: var(--verde); color: #fff; font-weight: 600; }
+button.peligro { border-color: var(--rojo); color: var(--rojo); }
+button.secundario { font-size: 14px; }
+button:disabled { opacity: 0.45; }
+.archivo input { display: block; margin: 8px auto 0; max-width: 100%; }
+input[type="password"], textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 14px ui-monospace, Menlo, Consolas, monospace;
+}
+.salida, .consola {
+  background: var(--caja);
+  border-radius: 8px;
+  padding: 8px;
+  font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.consola div { padding: 2px 0; border-bottom: 1px dotted var(--borde); }
+.consola .error { color: var(--rojo); }
+.consola .aviso { color: #b26a00; }
+@media (prefers-color-scheme: dark) { .consola .aviso { color: #ffb74d; } }
