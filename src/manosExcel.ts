@@ -289,24 +289,34 @@ export class ManosExcel implements Manos {
 
         const forma = hoja.shapes.addImage(png);
         forma.name = nombre;
-        forma.lockAspectRatio = true;
+        await ctx.sync();
+        // En el iPad la imagen entra con el tamaño de la PNG (dibujada al doble): se fija el tamaño
+        // después de insertarla y se mide el real antes de ajustar la fila (prueba del 1 dic 2026).
+        forma.lockAspectRatio = false;
         forma.width = anchoPt;
         forma.height = altoPt;
+        forma.lockAspectRatio = true;
         forma.left = ancla.left + 2;
-        forma.top = ancla.top + 2;
-        if (ancla.height < altoPt + 4) ancla.format.rowHeight = altoPt + 4;
+        forma.top = ancla.top + 3;
+        await ctx.sync();
+        forma.load(["width", "height"]);
+        await ctx.sync();
+        const anchoReal = forma.width;
+        const altoReal = forma.height;
+        const altoFila = Math.min(409, Math.max(ancla.height, altoReal + 6));
+        ancla.format.rowHeight = altoFila;
         await ctx.sync();
 
         let acumulado = 0;
         let cubiertas = 0;
-        while (cubiertas < columnas.length && acumulado < anchoPt + 4) acumulado += columnas[cubiertas++].width;
+        while (cubiertas < columnas.length && acumulado < anchoReal + 4) acumulado += columnas[cubiertas++].width;
         const ultima = columnas[Math.max(0, cubiertas - 1)].address.split("!").pop();
         const libre = columnas[Math.min(cubiertas, columnas.length - 1)].address.split("!").pop();
         const inicio = ancla.address.split("!").pop();
         return (
-          `Ecuación insertada en ${nombreHoja}!${inicio}; cubre ${inicio}:${ultima} ` +
-          `(alto de fila ${Math.max(ancla.height, altoPt + 4).toFixed(0)} pt). Primera celda libre a la derecha: ${libre}. ` +
-          "No escribas en las celdas que cubre."
+          `Ecuación insertada en ${nombreHoja}!${inicio} (${anchoReal.toFixed(0)}×${altoReal.toFixed(0)} pt); cubre ${inicio}:${ultima}; ` +
+          `la fila quedó de ${altoFila.toFixed(0)} pt, así que la ecuación cabe en su propia fila. Primera celda libre a la derecha: ${libre}. ` +
+          "No escribas en las celdas que cubre; el texto siguiente va en la fila de abajo."
         );
       }),
       "escribir_ecuacion",
