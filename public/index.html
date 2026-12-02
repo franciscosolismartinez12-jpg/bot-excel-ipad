@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <!-- GitHub Pages no permite cabeceras: la política de seguridad va aquí. F0 la pone a prueba. -->
+  <!-- GitHub Pages no permite cabeceras: la política de seguridad va aquí. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com https://*.microsoft.com https://*.office.net https://*.office.com; connect-src 'self' https://api.anthropic.com https://*.microsoft.com https://*.office.net https://*.office.com https://*.live.com https://*.microsoftonline.com https://*.oaspapps.com; frame-src https://*.microsoft.com https://*.office.net https://*.office.com https://*.live.com https://*.oaspapps.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' https: data:; object-src 'none'; base-uri 'self'" />
   <title>Bot Excel iPad</title>
   <link rel="stylesheet" href="__CSS__" />
@@ -12,54 +12,82 @@
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Bot Excel iPad</h1>
-    <p class="sub">Fase F0 · prueba de plataforma · versión <span id="version">__VERSION__</span></p>
-    <p id="estado-office" class="estado">Cargando Office…</p>
+  <header class="fijo">
+    <div class="fila">
+      <h1>Bot Excel iPad</h1>
+      <span class="sub">v<span id="version">__VERSION__</span></span>
+    </div>
+    <div class="fila botones">
+      <button id="btn-ejecutar" class="principal">Ejecutar</button>
+      <button id="btn-detener" class="peligro" disabled>Detener</button>
+    </div>
+    <button id="btn-reanudar" class="secundario" hidden>Reanudar la ejecución interrumpida</button>
   </header>
 
   <section>
-    <h2>1. Excel</h2>
-    <button id="btn-a1" class="principal">Escribir «prueba» en A1</button>
-    <button id="btn-500">Escribir 500 celdas (tiempo)</button>
-    <button id="btn-prop">Propiedades de 5 000 celdas (tiempo)</button>
-    <button id="btn-edicion">Prueba de celda en edición</button>
-    <p class="ayuda">Celda en edición: toca el botón y, antes de que acabe la cuenta de 8 s, entra a editar cualquier celda (doble toque) y no la confirmes.</p>
+    <p id="estado" class="estado">Cargando Office…</p>
+    <p id="nota" class="nota"></p>
+    <p id="contadores" class="ayuda"></p>
+    <div id="resultado" class="resultado" hidden></div>
+    <label class="etiqueta" for="instruccion">Instrucción adicional (opcional)</label>
+    <textarea id="instruccion" rows="2" placeholder="Ej.: resuelve solo la hoja Helmert. Si lo dejas vacío, el bot cumple los objetivos del libro, revisa o resuelve."></textarea>
+    <p class="ayuda">Mientras trabaja, deja Excel al frente: si cambias de app, el bot se pausa y sigue al volver.</p>
   </section>
 
-  <section>
-    <h2>2. Clave de la API</h2>
+  <details id="config">
+    <summary>Configuración</summary>
+    <h2>Clave de la API</h2>
     <p id="clave-estado" class="estado">Sin clave guardada.</p>
     <input id="clave" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí tu clave (sk-ant-…)" />
     <button id="btn-guardar-clave">Guardar clave</button>
+    <button id="btn-probar-clave" class="secundario">Probar clave</button>
     <button id="btn-borrar-clave" class="secundario">Borrar clave</button>
-  </section>
 
-  <section>
-    <h2>3. Llamada a Claude en flujo</h2>
-    <button id="btn-api" class="principal">Probar llamada</button>
-    <button id="btn-cancelar" class="peligro" disabled>Cancelar llamada</button>
-    <pre id="salida-api" class="salida"></pre>
-  </section>
+    <h2>Paquete de conocimiento</h2>
+    <p id="paquete-estado" class="estado">Sin paquete cargado.</p>
+    <label class="archivo">Elegir paquete-conocimiento.txt
+      <input id="archivo-paquete" type="file" />
+    </label>
+    <textarea id="paquete-pegado" rows="3" placeholder="…o pega aquí el contenido completo del paquete"></textarea>
+    <button id="btn-cargar-pegado" class="secundario">Cargar el texto pegado</button>
 
-  <section>
-    <h2>4. Almacenamiento y archivos</h2>
+    <h2>Ajustes</h2>
+    <label class="etiqueta" for="esfuerzo">Esfuerzo de Claude</label>
+    <select id="esfuerzo">
+      <option value="low">Bajo (más barato, por defecto)</option>
+      <option value="medium">Medio</option>
+      <option value="high">Alto (más caro)</option>
+    </select>
+    <label class="etiqueta" for="tope-costo">Tope de costo por ejecución (USD)</label>
+    <input id="tope-costo" type="number" min="0.2" max="20" step="0.1" />
+    <label class="etiqueta" for="tope-llamadas">Tope de llamadas a Claude por ejecución</label>
+    <input id="tope-llamadas" type="number" min="5" max="200" step="1" />
+    <button id="btn-guardar-ajustes" class="secundario">Guardar ajustes</button>
+    <pre id="salida-api" class="salida" hidden></pre>
+  </details>
+
+  <details>
+    <summary>Bitácora de la última ejecución</summary>
+    <button id="btn-copiar-bitacora" class="secundario">Copiar bitácora</button>
+    <div id="bitacora" class="consola"></div>
+  </details>
+
+  <details>
+    <summary>Consola (errores y diagnóstico)</summary>
+    <button id="btn-copiar">Copiar consola</button>
+    <button id="btn-limpiar" class="secundario">Limpiar consola</button>
+    <textarea id="consola-texto" readonly rows="4"></textarea>
+    <div id="consola" class="consola" aria-live="polite"></div>
+  </details>
+
+  <details>
+    <summary>Pruebas de plataforma (F0)</summary>
+    <button id="btn-a1">Escribir «prueba» en A1</button>
+    <button id="btn-500">Escribir 500 celdas (tiempo)</button>
+    <button id="btn-prop">Propiedades de 5 000 celdas (tiempo)</button>
+    <button id="btn-edicion">Prueba de celda en edición</button>
     <button id="btn-cuota-ls">Medir cuota de localStorage</button>
     <button id="btn-cuota-idb">Medir cuota de IndexedDB</button>
-    <label class="archivo">Elegir un archivo de prueba (cualquier tipo)
-      <input id="archivo" type="file" />
-    </label>
-    <button id="btn-archivo">Elegir archivo (botón)</button>
-    <p class="ayuda">Si el primero no abre nada, prueba con el botón. Sirve cualquier archivo: PDF, foto o texto.</p>
-  </section>
-
-  <section>
-    <h2>5. Consola</h2>
-    <p class="ayuda">Aquí queda todo lo que pasa, incluidos los errores. Al terminar las pruebas, copia el texto y pégalo en el chat.</p>
-    <button id="btn-copiar" class="principal">Copiar consola</button>
-    <button id="btn-limpiar" class="secundario">Limpiar consola</button>
-    <textarea id="consola-texto" readonly rows="6"></textarea>
-    <div id="consola" class="consola" aria-live="polite"></div>
-  </section>
+  </details>
 </body>
 </html>

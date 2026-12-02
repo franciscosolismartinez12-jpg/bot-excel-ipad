@@ -20,6 +20,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   padding: 12px;
@@ -71,6 +72,34 @@ input[type="password"], textarea {
   overflow-y: auto;
 }
 .consola div { padding: 2px 0; border-bottom: 1px dotted var(--borde); }
+header.fijo {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--fondo);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--borde);
+}
+.fila { display: flex; gap: 8px; align-items: center; }
+.fila h1 { flex: 1; }
+.fila.botones button { flex: 1; }
+.nota { font-style: italic; margin: 4px 0; min-height: 1.4em; }
+.resultado { border-radius: 8px; padding: 10px; margin: 8px 0; background: var(--caja); white-space: pre-wrap; }
+.resultado.terminado { border-left: 4px solid var(--verde); }
+.resultado.fallido, .resultado.detenido { border-left: 4px solid var(--rojo); }
+.etiqueta { display: block; font-size: 13px; color: var(--tenue); margin: 10px 0 2px; }
+details { border-top: 1px solid var(--borde); padding: 10px 0; }
+summary { font-weight: 600; min-height: 32px; cursor: pointer; }
+select, input[type="number"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit;
+}
 .consola .error { color: var(--rojo); }
 .consola .aviso { color: #b26a00; }
 @media (prefers-color-scheme: dark) { .consola .aviso { color: #ffb74d; } }

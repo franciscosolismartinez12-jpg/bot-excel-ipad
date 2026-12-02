@@ -1,13 +1,14 @@
 {
   "name": "bot-excel-ipad",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "private": true,
   "description": "Complemento de Excel para iPad (fase F0: prueba de plataforma)",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run build"
+    "test": "node --test tests/nucleo.test.ts",
+    "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.16.0"

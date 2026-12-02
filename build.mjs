@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-const VERSION = JSON.parse(fs.readFileSync("package.json", "utf8")).version + "-f0";
+const VERSION = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
 const SALIDA = "docs";
 
 const huella = (contenido) => createHash("sha256").update(contenido).digest("hex").slice(0, 10);
