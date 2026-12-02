@@ -86,8 +86,9 @@ export function definiciones(paquete: Paquete) {
         relleno: nulo("string", 'Color de relleno en hexadecimal, o "ninguno" para quitarlo.'),
         fuente: nulo("string", "Nombre de la fuente, p. ej. Arial."),
         tamano_letra: nulo("number", "Tamaño de letra en puntos."),
-        bordes: { type: ["string", "null"], enum: ["ninguno", "contorno", "todos", "inferior", null], description: "Bordes." },
-        alineacion: { type: ["string", "null"], enum: ["izquierda", "centro", "derecha", null], description: "Alineación horizontal." },
+        // La API no acepta «enum» junto con una lista de tipos: el null va como alternativa aparte.
+        bordes: { anyOf: [{ type: "string", enum: ["ninguno", "contorno", "todos", "inferior"] }, { type: "null" }], description: "Bordes." },
+        alineacion: { anyOf: [{ type: "string", enum: ["izquierda", "centro", "derecha"] }, { type: "null" }], description: "Alineación horizontal." },
         ajustar_texto: nulo("boolean", "Ajustar texto."),
         ancho_columna: nulo("number", "Ancho de las columnas del rango, en puntos."),
         autoajustar_columnas: nulo("boolean", "Autoajustar el ancho de las columnas."),

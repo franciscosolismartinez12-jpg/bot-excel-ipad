@@ -69,6 +69,10 @@ describe("herramientas", () => {
       assert.equal(d.strict, true);
       assert.deepEqual([...d.input_schema.required].sort(), Object.keys(d.input_schema.properties).sort());
       assert.equal(d.input_schema.additionalProperties, false);
+      // La API rechaza «enum» junto a una lista de tipos (error real del 1 dic 2026).
+      for (const [nombre, p] of Object.entries(d.input_schema.properties) as [string, any][]) {
+        assert.ok(!(p.enum && Array.isArray(p.type)), `${d.name}.${nombre}: enum con lista de tipos`);
+      }
     }
   });
   it("valida tamaños y límites", () => {

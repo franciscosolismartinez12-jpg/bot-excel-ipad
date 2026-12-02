@@ -71,7 +71,8 @@ export class ConscienciaClaude implements Conversacion {
     try {
       mensaje = await this.crear(senal);
     } catch (e) {
-      if (this.respaldo && e instanceof Anthropic.BadRequestError) {
+      // Solo se renuncia al respaldo si el rechazo es por el respaldo mismo, no por otra causa.
+      if (this.respaldo && e instanceof Anthropic.BadRequestError && /fallback/i.test(e.message)) {
         this.respaldo = false;
         this.anotar(`La API no aceptó el respaldo ante rechazos (${e.message}); se sigue sin él.`);
         try {
