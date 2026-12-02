@@ -8,13 +8,13 @@
   <title>Bot Excel iPad</title>
   <link rel="stylesheet" href="assets/estilos-0ddbc6fd8f.css" />
   <!-- El código propio va primero para que la consola capture cualquier fallo al cargar office.js. -->
-  <script src="assets/app-af1ea4611a.js"></script>
+  <script src="assets/app-f24d749286.js"></script>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 </head>
 <body>
   <header>
     <h1>Bot Excel iPad</h1>
-    <p class="sub">Fase F0 · prueba de plataforma · versión <span id="version">0.0.1-f0</span></p>
+    <p class="sub">Fase F0 · prueba de plataforma · versión <span id="version">0.0.2-f0</span></p>
     <p id="estado-office" class="estado">Cargando Office…</p>
   </header>
 
@@ -46,9 +46,11 @@
     <h2>4. Almacenamiento y archivos</h2>
     <button id="btn-cuota-ls">Medir cuota de localStorage</button>
     <button id="btn-cuota-idb">Medir cuota de IndexedDB</button>
-    <label class="archivo">Elegir un archivo de prueba
-      <input id="archivo" type="file" accept=".txt,text/plain" />
+    <label class="archivo">Elegir un archivo de prueba (cualquier tipo)
+      <input id="archivo" type="file" />
     </label>
+    <button id="btn-archivo">Elegir archivo (botón)</button>
+    <p class="ayuda">Si el primero no abre nada, prueba con el botón. Sirve cualquier archivo: PDF, foto o texto.</p>
   </section>
 
   <section>

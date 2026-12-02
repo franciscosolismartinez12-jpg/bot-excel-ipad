@@ -18,6 +18,7 @@ let enExcel = false;
 function alPulsar(id: string, accion: () => Promise<void>, necesitaExcel = false): void {
   const boton = $<HTMLButtonElement>(id);
   boton.addEventListener("click", async () => {
+    consola.info(`▶ Tocaste «${boton.textContent?.trim()}».`);
     if (necesitaExcel && !enExcel) {
       consola.aviso("Esta prueba solo funciona dentro de Excel.");
       return;
@@ -95,9 +96,20 @@ function prepararInterfaz(): void {
   });
   btnCancelar.addEventListener("click", cancelar);
 
-  $<HTMLInputElement>("archivo").addEventListener("change", async (e) => {
-    const archivo = (e.target as HTMLInputElement).files?.[0];
-    if (archivo) await pruebas.leerArchivo(archivo).catch((err) => consola.error("No se pudo leer el archivo:", err));
+  const entradaArchivo = $<HTMLInputElement>("archivo");
+  entradaArchivo.addEventListener("click", () => consola.info("▶ Selector de archivos: se tocó; debería abrirse la app Archivos."));
+  entradaArchivo.addEventListener("cancel", () => consola.aviso("Selector de archivos: se cerró sin elegir archivo."));
+  entradaArchivo.addEventListener("change", async () => {
+    const archivos = entradaArchivo.files;
+    consola.info(`Selector de archivos: evento change con ${archivos?.length ?? 0} archivo(s).`);
+    const archivo = archivos?.[0];
+    if (!archivo) return;
+    await pruebas.leerArchivo(archivo).catch((err) => consola.error("No se pudo leer el archivo:", err));
+    entradaArchivo.value = ""; // permite elegir el mismo archivo otra vez
+  });
+  $("btn-archivo").addEventListener("click", () => {
+    consola.info("▶ Tocaste «Elegir archivo (botón)».");
+    entradaArchivo.click();
   });
 
   $("btn-copiar").addEventListener("click", () => void consola.copiar());

@@ -52,10 +52,15 @@ const ALMACEN = "datos";
 
 function abrir(): Promise<IDBDatabase> {
   return new Promise((resolver, rechazar) => {
+    if (typeof indexedDB === "undefined") {
+      rechazar(new Error("indexedDB no existe en este navegador"));
+      return;
+    }
     const peticion = indexedDB.open(`${prefijo()}bot-excel-ipad`, 1);
     peticion.onupgradeneeded = () => peticion.result.createObjectStore(ALMACEN);
     peticion.onsuccess = () => resolver(peticion.result);
-    peticion.onerror = () => rechazar(peticion.error);
+    peticion.onerror = () => rechazar(peticion.error ?? new Error("indexedDB.open falló sin detalle"));
+    peticion.onblocked = () => rechazar(new Error("indexedDB.open bloqueado por otra conexión"));
   });
 }
 

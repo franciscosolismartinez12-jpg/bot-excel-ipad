@@ -178,19 +178,48 @@ export async function cuotaLocalStorage(): Promise<void> {
   }
 }
 
+/** Rechaza si la promesa no termina a tiempo: así una prueba trabada deja rastro en la consola. */
+function conLimite<T>(promesa: Promise<T>, ms: number, que: string): Promise<T> {
+  return Promise.race([
+    promesa,
+    esperar(ms).then(() => {
+      throw new Error(`${que}: sin respuesta en ${ms / 1000} s (se quedó trabado)`);
+    }),
+  ]);
+}
+
 export async function cuotaIndexedDB(): Promise<void> {
-  await estimarAlmacenamiento("Antes de la prueba de IndexedDB");
-  const trozo = "y".repeat(1024 * 1024); // 1 M caracteres
+  info(`IndexedDB: inicio de la prueba (existe: ${typeof indexedDB !== "undefined" ? "sí" : "no"}).`);
+  await conLimite(estimarAlmacenamiento("Antes de la prueba de IndexedDB"), 5000, "storage.estimate").catch((e) =>
+    aviso(describirError(e)),
+  );
+
+  info("IndexedDB: paso 1, escribir y leer un valor pequeño…");
+  try {
+    await conLimite(idbPoner("f0-prueba-chica", "hola"), 10_000, "escritura chica");
+    const leido = await conLimite(idbLeer<string>("f0-prueba-chica"), 10_000, "lectura chica");
+    info(`IndexedDB: paso 1 correcto (leyó «${leido}»).`);
+  } catch (e) {
+    error(`IndexedDB: paso 1 FALLÓ: ${describirError(e)}`);
+    return;
+  }
+
+  info("IndexedDB: paso 2, llenar con bloques de 1 M caracteres (máx. 60)…");
+  const trozo = "y".repeat(1024 * 1024);
   let n = 0;
   try {
-    for (; n < 60; n++) await idbPoner(`f0-cuota-${n}`, trozo + n);
+    for (; n < 60; n++) {
+      await conLimite(idbPoner(`f0-cuota-${n}`, trozo + n), 15_000, `bloque ${n + 1}`);
+      if (n === 0 || (n + 1) % 10 === 0) info(`IndexedDB: ${n + 1} bloques guardados…`);
+    }
     info(`IndexedDB aceptó al menos ${n} M caracteres sin llenarse (se detuvo la prueba).`);
   } catch (e) {
-    info(`IndexedDB se llenó en ~${n} M caracteres. Error: ${describirError(e)}`);
+    info(`IndexedDB se detuvo en ~${n} M caracteres. Motivo: ${describirError(e)}`);
   }
-  await estimarAlmacenamiento("Con los datos de prueba");
-  for (let i = 0; i <= n; i++) await idbBorrar(`f0-cuota-${i}`).catch(() => undefined);
-  info("Datos de prueba de IndexedDB borrados.");
+  await conLimite(estimarAlmacenamiento("Con los datos de prueba"), 5000, "storage.estimate").catch(() => undefined);
+  for (let i = 0; i <= n; i++) await conLimite(idbBorrar(`f0-cuota-${i}`), 10_000, "borrado").catch(() => undefined);
+  await idbBorrar("f0-prueba-chica").catch(() => undefined);
+  info("IndexedDB: datos de prueba borrados. Fin de la prueba.");
 }
 
 // --- Persistencia y segundo plano --------------------------------------------------------
