@@ -15,6 +15,25 @@ declare const __VERSION__: string;
 
 consola.instalarCapturas();
 consola.info(`Panel versión ${__VERSION__} iniciando.`);
+void buscarVersionNueva();
+
+/**
+ * El iPad guarda la página un rato en caché. Si hay una versión publicada más nueva,
+ * se recarga con un parámetro distinto en la dirección, que obliga a pedirla de nuevo.
+ */
+async function buscarVersionNueva(): Promise<void> {
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
+    const { version } = (await r.json()) as { version: string };
+    const pedida = new URLSearchParams(location.search).get("v");
+    if (version && version !== __VERSION__ && pedida !== version) {
+      consola.info(`Hay una versión nueva (${version}); recargando…`);
+      location.replace(`${location.pathname}?v=${encodeURIComponent(version)}`);
+    }
+  } catch (e) {
+    consola.aviso("No se pudo comprobar si hay versión nueva:", e);
+  }
+}
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let enExcel = false;

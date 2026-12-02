@@ -42,5 +42,7 @@ fs.writeFileSync(path.join(SALIDA, "index.html"), html);
 fs.cpSync("public/iconos", path.join(SALIDA, "iconos"), { recursive: true });
 fs.copyFileSync("manifest.xml", path.join(SALIDA, "manifest.xml"));
 fs.writeFileSync(path.join(SALIDA, ".nojekyll"), "");
+// El panel consulta este archivo al abrir para saber si hay una versión nueva.
+fs.writeFileSync(path.join(SALIDA, "version.json"), JSON.stringify({ version: VERSION }));
 
 console.log(`Listo: ${SALIDA}/ (versión ${VERSION}, ${nombreJs}, ${(js.length / 1024).toFixed(0)} KB)`);

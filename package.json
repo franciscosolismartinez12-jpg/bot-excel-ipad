@@ -1,6 +1,6 @@
 {
   "name": "bot-excel-ipad",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Complemento de Excel para iPad (fase F0: prueba de plataforma)",
   "type": "module",
