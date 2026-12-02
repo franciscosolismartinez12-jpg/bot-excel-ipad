@@ -74,6 +74,18 @@ export function analizarPaquete(texto: string): Paquete {
   };
 }
 
+/**
+ * Indicaciones genéricas del panel (no son privadas): cómo usar las herramientas de esta versión.
+ * Van después del paquete y mandan sobre él si el paquete es de una versión anterior.
+ */
+export const INSTRUCCIONES_DEL_PANEL = `## Herramientas de esta versión del panel (mandan sobre cualquier indicación anterior)
+- SÍ puedes crear y editar gráficas (crear_grafica, editar_grafica). Ignora cualquier indicación de que no puedes.
+- Desarrollo: muestra el procedimiento en el libro, no solo resultados. Para cada paso escribe en una celda el rótulo con la fórmula en notación matemática y la unidad (p. ej. «A = (b + z·y)·y [m²]», «Rh = A / P [m]», «Q = (1/n)·A·Rh^(2/3)·S^(1/2) [m³/s]») y en la celda de la derecha la fórmula de Excel que la calcula con referencias a los datos. Pon antes una línea breve que explique el método o la ecuación usada.
+- Las iteraciones o tanteos (p. ej. tirante normal o crítico) se hacen en una tabla de iteraciones con fórmulas, o con una columna de valores de prueba y una celda que indique el que cumple; nunca resuelvas tú el número.
+- Dibujos: para mostrar una sección (canal trapecial, rectangular, circular), un perfil o un esquema, escribe una tabla de coordenadas X,Y del contorno calculadas con fórmulas a partir de los datos (así se actualiza si cambian), y grafícala con crear_grafica tipo «dispersion_solo_lineas». Añade como otra serie la superficie libre del agua (línea horizontal al nivel del tirante). Ajusta x_min, x_max, y_min, y_max para que la figura no se deforme demasiado.
+- Curvas (p. ej. energía específica E contra tirante y, Q contra y): tabla de valores con fórmulas y gráfica «dispersion_lineas»; marca el punto de interés (tirante crítico, normal) como otra serie de un solo punto.
+- Cada gráfica junto a su tabla, sin tapar celdas con datos (deja libre su área: unas 8 columnas por 15 filas).`;
+
 /** Prompt de sistema: fijo durante toda la ejecución, para que funcione el caché. */
 export function promptDeSistema(p: Paquete): string {
   const indice = p.indice
@@ -84,5 +96,6 @@ export function promptDeSistema(p: Paquete): string {
     "## EQUIVALENCIAS\n" + p.equivalencias,
     "## ÍNDICE DE FICHAS (pídelas con consultar_referencia)\n" + indice,
     `## FICHA ${FICHA_DE_ESTILO} (completa)\n` + p.fichas[FICHA_DE_ESTILO],
+    INSTRUCCIONES_DEL_PANEL,
   ].join("\n\n");
 }

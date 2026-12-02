@@ -10,6 +10,8 @@ import { ManosExcel } from "./manosExcel.ts";
 import { Orquestador, TOPES_POR_DEFECTO, nuevaBitacora, type Bitacora, type Topes } from "./orquestador.ts";
 import { analizarPaquete, type Paquete } from "./paquete.ts";
 import { costoUsd } from "./precios.ts";
+import { MAX_IMAGENES, reducirImagen } from "./imagenes.ts";
+import type { Imagen } from "./tipos.ts";
 
 declare const __VERSION__: string;
 
@@ -40,6 +42,19 @@ let enExcel = false;
 let paquete: Paquete | null = null;
 let orquestador: Orquestador | null = null;
 let bloqueo: { release(): Promise<void> } | null = null;
+let imagenes: Imagen[] = [];
+
+function mostrarImagenes(): void {
+  $("lista-imagenes").replaceChildren(
+    ...imagenes.map((im) => {
+      const img = document.createElement("img");
+      img.src = `data:${im.tipo};base64,${im.datos}`;
+      img.alt = im.nombre;
+      return img;
+    }),
+  );
+  $("btn-quitar-imagenes").hidden = imagenes.length === 0;
+}
 
 // --- Ajustes ------------------------------------------------------------------------------
 
@@ -229,7 +244,7 @@ async function ejecutar(reanudar: boolean): Promise<void> {
     bloqueo = null;
   }
   try {
-    const final = await orquestador.ejecutar(reanudar);
+    const final = await orquestador.ejecutar(reanudar, imagenes);
     consola.info(`Ejecución ${final.estado}: ${final.motivo}. Costo ${final.contadores.costoUsd.toFixed(3)} USD.`);
     $("btn-reanudar").hidden = final.estado !== "detenido";
   } catch (e) {
@@ -313,6 +328,31 @@ function prepararInterfaz(): void {
     salida.hidden = false;
     salida.textContent = "";
     await probarLlamada(clave, (t) => (salida.textContent += t));
+  });
+
+  const entradaImagenes = $<HTMLInputElement>("imagenes");
+  entradaImagenes.addEventListener("change", async () => {
+    const archivos = [...(entradaImagenes.files ?? [])];
+    entradaImagenes.value = "";
+    for (const archivo of archivos) {
+      if (imagenes.length >= MAX_IMAGENES) {
+        consola.aviso(`Máximo ${MAX_IMAGENES} fotos por ejecución.`);
+        break;
+      }
+      try {
+        const im = await reducirImagen(archivo);
+        imagenes.push(im);
+        consola.info(`Foto adjunta: «${im.nombre}» (${Math.round((im.datos.length * 0.75) / 1024)} KB tras reducirla).`);
+      } catch (e) {
+        consola.error(`No se pudo leer la foto «${archivo.name}»:`, e);
+      }
+    }
+    mostrarImagenes();
+  });
+  $("btn-quitar-imagenes").addEventListener("click", () => {
+    imagenes = [];
+    mostrarImagenes();
+    consola.info("Fotos quitadas.");
   });
 
   const entrada = $<HTMLInputElement>("archivo-paquete");

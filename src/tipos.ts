@@ -37,9 +37,16 @@ export class ErrorApi extends Error {
   }
 }
 
+/** Imagen adjunta (foto del problema), ya reducida, en base64 sin el prefijo data:. */
+export interface Imagen {
+  nombre: string;
+  tipo: "image/jpeg" | "image/png";
+  datos: string;
+}
+
 /** Una conversación con Claude. La implementa consciencia.ts (API real) o un simulador en pruebas. */
 export interface Conversacion {
-  iniciar(textoInicial: string): void;
+  iniciar(textoInicial: string, imagenes?: Imagen[]): void;
   llamar(senal: AbortSignal): Promise<Respuesta>;
   responder(resultados: ResultadoHerramienta[]): void;
   recordar(texto: string): void;

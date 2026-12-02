@@ -3,7 +3,7 @@
 
 import { ESCRIBEN } from "./herramientas.ts";
 import { tokensDeEntrada, type Uso } from "./precios.ts";
-import { ErrorApi, type Conversacion, type Respuesta, type ResultadoHerramienta } from "./tipos.ts";
+import { ErrorApi, type Conversacion, type Imagen, type Respuesta, type ResultadoHerramienta } from "./tipos.ts";
 
 export interface Topes {
   llamadas: number;
@@ -166,9 +166,15 @@ export class Orquestador {
     return this.b;
   }
 
-  private mensajeInicial(textoLibro: string, reanudar: boolean): string {
+  private mensajeInicial(textoLibro: string, reanudar: boolean, imagenes: number): string {
     const partes = ["Trabaja sobre el libro de Excel abierto siguiendo tus instrucciones (regla de modo)."];
     if (this.b.instruccion.trim()) partes.push(`Instrucción adicional del dueño:\n${this.b.instruccion.trim()}`);
+    if (imagenes) {
+      partes.push(
+        `El dueño adjuntó ${imagenes} imagen(es) del problema (arriba). Es el enunciado: antes de resolver, transcribe al libro el enunciado ` +
+          "y todos los datos con sus unidades (si el libro ya los tiene, no los dupliques), y resuélvelo según tus instrucciones.",
+      );
+    }
     if (reanudar) {
       const lineas = this.b.eventos
         .filter((e) => e.tipo !== "fin")
@@ -211,11 +217,11 @@ export class Orquestador {
     }
   }
 
-  async ejecutar(reanudar = false): Promise<Bitacora> {
+  async ejecutar(reanudar = false, imagenes: Imagen[] = []): Promise<Bitacora> {
     this.marca = this.d.ahora();
     this.b.estado = "en_curso";
     this.b.motivo = "";
-    this.evento("aviso", reanudar ? "Reanudación." : "Inicio de la ejecución.");
+    this.evento("aviso", `${reanudar ? "Reanudación" : "Inicio de la ejecución"}${imagenes.length ? ` con ${imagenes.length} imagen(es) adjunta(s)` : ""}.`);
     await this.guardar();
 
     let textoLibro: string;
@@ -224,7 +230,7 @@ export class Orquestador {
     } catch (e) {
       return this.fin("fallido", `no se pudo leer el libro: ${(e as Error).message}`);
     }
-    this.d.conversacion.iniciar(this.mensajeInicial(textoLibro, reanudar));
+    this.d.conversacion.iniciar(this.mensajeInicial(textoLibro, reanudar, imagenes.length), imagenes);
 
     let cortadasSeguidas = 0;
     let sinCierre = 0;

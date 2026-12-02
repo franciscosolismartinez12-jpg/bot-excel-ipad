@@ -82,6 +82,24 @@ describe("herramientas", () => {
     assert.match(validar("consultar_referencia", { nombre: "no-existe" }, paquete)!, /No existe/);
     assert.match(validar("crear_hoja", { nombre: "a/b" }, paquete)!, /no válido/);
   });
+  it("valida gráficas", () => {
+    const base = {
+      hoja: "Canal",
+      tipo: "dispersion_solo_lineas",
+      series: [{ nombre: "Sección", rango_x: "Canal!H5:H8", rango_y: "Canal!I5:I8" }],
+      titulo: "Sección transversal",
+      titulo_eje_x: "x [m]",
+      titulo_eje_y: "y [m]",
+      celda_ancla: "K3",
+      ancho: null, alto: null, x_min: null, x_max: null, y_min: null, y_max: null,
+    };
+    assert.equal(validar("crear_grafica", base, paquete), null);
+    assert.match(validar("crear_grafica", { ...base, tipo: "pastel" }, paquete)!, /no válido/);
+    assert.match(validar("crear_grafica", { ...base, celda_ancla: "K3:L4" }, paquete)!, /una sola celda/);
+    assert.match(validar("crear_grafica", { ...base, series: [] }, paquete)!, /al menos una serie/);
+    assert.match(validar("crear_grafica", { ...base, series: [{ nombre: "x", rango_x: null, rango_y: "zz" }] }, paquete)!, /rango_y/);
+    assert.equal(validar("editar_grafica", { hoja: "Canal", nombre_grafica: "Gráfico 1", series: null, celda_ancla: null }, paquete), null);
+  });
 });
 
 // --- Orquestador con conversación y Excel falsos --------------------------------------------

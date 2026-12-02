@@ -1,6 +1,6 @@
 // Manos sobre el Excel real (Office.js). Nunca usa la hoja activa: siempre la hoja que se nombra.
 
-import type { Celda, Manos, OpcionesFormato } from "./herramientas.ts";
+import type { Celda, Manos, OpcionesFormato, OpcionesGrafica, SerieGrafica, TipoGrafica } from "./herramientas.ts";
 import { textoDeRango, textoDelLibro, type DatosHoja } from "./libroTexto.ts";
 
 const LIMITE_MS = 20_000;
@@ -28,6 +28,56 @@ async function hojaExistente(ctx: Excel.RequestContext, nombre: string): Promise
     throw new Error(`No existe la hoja «${nombre}». Hojas del libro: ${hojas.items.map((h) => h.name).join(", ")}.`);
   }
   return hoja;
+}
+
+/** Rango que puede traer su hoja ("Datos!A1:A9"); si no, se toma de la hoja por defecto. */
+function rangoDe(ctx: Excel.RequestContext, hojaPorDefecto: string, ref: string): Excel.Range {
+  const i = ref.lastIndexOf("!");
+  if (i < 0) return ctx.workbook.worksheets.getItem(hojaPorDefecto).getRange(ref);
+  const hoja = ref.slice(0, i).replace(/^'(.*)'$/, "$1").replace(/''/g, "'");
+  return ctx.workbook.worksheets.getItem(hoja).getRange(ref.slice(i + 1));
+}
+
+// Valores de texto de Excel.ChartType: este archivo se evalúa antes de que cargue office.js,
+// así que aquí no se puede tocar el objeto global Excel.
+const TIPOS: Record<TipoGrafica, string> = {
+  dispersion_puntos: "XYScatter",
+  dispersion_lineas: "XYScatterLines",
+  dispersion_solo_lineas: "XYScatterLinesNoMarkers",
+  lineas: "Line",
+  columnas: "ColumnClustered",
+  barras: "BarClustered",
+};
+
+async function ponerSeries(ctx: Excel.RequestContext, grafica: Excel.Chart, hoja: string, series: SerieGrafica[]): Promise<void> {
+  grafica.series.load("items");
+  await ctx.sync();
+  for (const s of [...grafica.series.items].reverse()) s.delete();
+  await ctx.sync();
+  for (const s of series) {
+    const nueva = grafica.series.add(s.nombre);
+    nueva.setValues(rangoDe(ctx, hoja, s.rango_y));
+    if (s.rango_x) nueva.setXAxisValues(rangoDe(ctx, hoja, s.rango_x));
+  }
+  await ctx.sync();
+}
+
+function aplicarOpciones(grafica: Excel.Chart, hoja: Excel.Worksheet, o: OpcionesGrafica): void {
+  if (o.titulo !== null) {
+    grafica.title.text = o.titulo;
+    grafica.title.visible = true;
+  }
+  const x = grafica.axes.categoryAxis;
+  const y = grafica.axes.valueAxis;
+  if (o.titulo_eje_x !== null) (x.title.text = o.titulo_eje_x), (x.title.visible = true);
+  if (o.titulo_eje_y !== null) (y.title.text = o.titulo_eje_y), (y.title.visible = true);
+  if (o.x_min !== null) x.minimum = o.x_min;
+  if (o.x_max !== null) x.maximum = o.x_max;
+  if (o.y_min !== null) y.minimum = o.y_min;
+  if (o.y_max !== null) y.maximum = o.y_max;
+  if (o.celda_ancla !== null) grafica.setPosition(hoja.getRange(o.celda_ancla));
+  if (o.ancho !== null) grafica.width = o.ancho;
+  if (o.alto !== null) grafica.height = o.alto;
 }
 
 function cargarDatos(r: Excel.Range) {
@@ -169,6 +219,47 @@ export class ManosExcel implements Manos {
         return `Formato aplicado a ${r.address}: ${hechos.join(", ") || "nada (todas las opciones en null)"}.`;
       }),
       "dar_formato",
+    );
+  }
+
+  async crearGrafica(nombreHoja: string, tipo: TipoGrafica, o: OpcionesGrafica): Promise<string> {
+    return conLimite(
+      Excel.run(async (ctx) => {
+        const hoja = await hojaExistente(ctx, nombreHoja);
+        const series = o.series ?? [];
+        const grafica = hoja.charts.add(TIPOS[tipo] as Excel.ChartType, rangoDe(ctx, nombreHoja, series[0].rango_y), Excel.ChartSeriesBy.columns);
+        await ctx.sync();
+        await ponerSeries(ctx, grafica, nombreHoja, series);
+        aplicarOpciones(grafica, hoja, { ...o, ancho: o.ancho ?? 360, alto: o.alto ?? 216 });
+        grafica.legend.visible = true;
+        grafica.legend.position = Excel.ChartLegendPosition.bottom;
+        grafica.axes.valueAxis.majorGridlines.visible = true;
+        if (tipo.startsWith("dispersion")) grafica.axes.categoryAxis.majorGridlines.visible = true;
+        grafica.load("name");
+        await ctx.sync();
+        return `Gráfica «${grafica.name}» (${tipo}, ${series.length} serie(s)) creada en ${nombreHoja}!${o.celda_ancla}.`;
+      }),
+      "crear_grafica",
+    );
+  }
+
+  async editarGrafica(nombreHoja: string, nombre: string, o: OpcionesGrafica): Promise<string> {
+    return conLimite(
+      Excel.run(async (ctx) => {
+        const hoja = await hojaExistente(ctx, nombreHoja);
+        const grafica = hoja.charts.getItemOrNullObject(nombre);
+        await ctx.sync();
+        if (grafica.isNullObject) {
+          hoja.charts.load("items/name");
+          await ctx.sync();
+          throw new Error(`No hay gráfica «${nombre}» en ${nombreHoja}. Gráficas: ${hoja.charts.items.map((g) => g.name).join(", ") || "ninguna"}.`);
+        }
+        if (o.series) await ponerSeries(ctx, grafica, nombreHoja, o.series);
+        aplicarOpciones(grafica, hoja, o);
+        await ctx.sync();
+        return `Gráfica «${nombre}» actualizada.`;
+      }),
+      "editar_grafica",
     );
   }
 

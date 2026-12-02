@@ -29,6 +29,11 @@
     <p id="nota" class="nota"></p>
     <p id="contadores" class="ayuda"></p>
     <div id="resultado" class="resultado" hidden></div>
+    <label class="archivo">📷 Adjuntar foto(s) del problema (opcional)
+      <input id="imagenes" type="file" accept="image/*" multiple />
+    </label>
+    <div id="lista-imagenes" class="miniaturas"></div>
+    <button id="btn-quitar-imagenes" class="secundario" hidden>Quitar fotos</button>
     <label class="etiqueta" for="instruccion">Instrucción adicional (opcional)</label>
     <textarea id="instruccion" rows="2" placeholder="Ej.: resuelve solo la hoja Helmert. Si lo dejas vacío, el bot cumple los objetivos del libro, revisa o resuelve."></textarea>
     <p class="ayuda">Mientras trabaja, deja Excel al frente: si cambias de app, el bot se pausa y sigue al volver.</p>

@@ -22,6 +22,30 @@ export interface OpcionesFormato {
   combinar: boolean | null;
 }
 
+export const TIPOS_GRAFICA = ["dispersion_puntos", "dispersion_lineas", "dispersion_solo_lineas", "lineas", "columnas", "barras"] as const;
+export type TipoGrafica = (typeof TIPOS_GRAFICA)[number];
+
+export interface SerieGrafica {
+  nombre: string;
+  /** Rango de valores X (puede llevar hoja: "Datos!A2:A20"); null en líneas/columnas usa 1, 2, 3… */
+  rango_x: string | null;
+  rango_y: string;
+}
+
+export interface OpcionesGrafica {
+  titulo: string | null;
+  titulo_eje_x: string | null;
+  titulo_eje_y: string | null;
+  series: SerieGrafica[] | null;
+  celda_ancla: string | null;
+  ancho: number | null;
+  alto: number | null;
+  x_min: number | null;
+  x_max: number | null;
+  y_min: number | null;
+  y_max: number | null;
+}
+
 /** Lo que el bot puede hacer en el libro. */
 export interface Manos {
   leerLibro(): Promise<string>;
@@ -29,10 +53,12 @@ export interface Manos {
   escribirCeldas(hoja: string, rango: string, celdas: Celda[][]): Promise<string>;
   darFormato(hoja: string, rango: string, opciones: OpcionesFormato): Promise<string>;
   crearHoja(nombre: string): Promise<string>;
+  crearGrafica(hoja: string, tipo: TipoGrafica, opciones: OpcionesGrafica): Promise<string>;
+  editarGrafica(hoja: string, nombre: string, opciones: OpcionesGrafica): Promise<string>;
 }
 
-export const LIMITES = { leer: 5000, escribir: 500, formato: 2000 };
-export const ESCRIBEN = new Set(["escribir_celdas", "dar_formato", "crear_hoja"]);
+export const LIMITES = { leer: 5000, escribir: 500, formato: 2000, series: 10 };
+export const ESCRIBEN = new Set(["escribir_celdas", "dar_formato", "crear_hoja", "crear_grafica", "editar_grafica"]);
 
 const s = (description: string) => ({ type: "string", description });
 const nulo = (tipo: string | string[], description: string) => ({
@@ -96,6 +122,63 @@ export function definiciones(paquete: Paquete) {
       }),
     },
     {
+      name: "crear_grafica",
+      description:
+        "Crea una gráfica con series explícitas. Para dibujar figuras (sección de un canal, perfiles, esquemas) escribe antes una tabla de coordenadas X,Y " +
+        "y usa «dispersion_solo_lineas». Lleva siempre título, títulos de ejes con unidades y leyenda; las líneas de cuadrícula se ponen solas.",
+      input_schema: objeto({
+        hoja: s("Hoja donde se coloca la gráfica."),
+        tipo: { type: "string", enum: [...TIPOS_GRAFICA], description: "dispersion_* para X numérico; lineas/columnas/barras para categorías." },
+        series: {
+          type: "array",
+          description: `Series (máximo ${LIMITES.series}).`,
+          items: objeto({
+            nombre: s("Nombre de la serie para la leyenda."),
+            rango_x: nulo("string", 'Rango de X, p. ej. "Calculos!B5:B30" (null en lineas/columnas/barras).'),
+            rango_y: s('Rango de Y, p. ej. "Calculos!C5:C30".'),
+          }),
+        },
+        titulo: s("Título de la gráfica."),
+        titulo_eje_x: nulo("string", "Título del eje X con unidad, p. ej. «b [m]»."),
+        titulo_eje_y: nulo("string", "Título del eje Y con unidad."),
+        celda_ancla: s("Celda donde va la esquina superior izquierda, p. ej. H3, sin tapar datos."),
+        ancho: nulo("number", "Ancho en puntos (por defecto 360)."),
+        alto: nulo("number", "Alto en puntos (por defecto 216)."),
+        x_min: nulo("number", "Mínimo del eje X (null = automático)."),
+        x_max: nulo("number", "Máximo del eje X."),
+        y_min: nulo("number", "Mínimo del eje Y."),
+        y_max: nulo("number", "Máximo del eje Y."),
+      }),
+    },
+    {
+      name: "editar_grafica",
+      description: "Cambia una gráfica existente (por su nombre, que aparece en leer_libro). Cada opción en null significa «no cambiar»; series reemplaza todas.",
+      input_schema: objeto({
+        hoja: s("Hoja de la gráfica."),
+        nombre_grafica: s("Nombre de la gráfica."),
+        titulo: nulo("string", "Título."),
+        titulo_eje_x: nulo("string", "Título del eje X."),
+        titulo_eje_y: nulo("string", "Título del eje Y."),
+        series: {
+          anyOf: [
+            {
+              type: "array",
+              items: objeto({ nombre: s("Nombre."), rango_x: nulo("string", "Rango de X."), rango_y: s("Rango de Y.") }),
+            },
+            { type: "null" },
+          ],
+          description: "Nuevas series (reemplazan todas) o null.",
+        },
+        celda_ancla: nulo("string", "Nueva posición."),
+        ancho: nulo("number", "Ancho en puntos."),
+        alto: nulo("number", "Alto en puntos."),
+        x_min: nulo("number", "Mínimo del eje X."),
+        x_max: nulo("number", "Máximo del eje X."),
+        y_min: nulo("number", "Mínimo del eje Y."),
+        y_max: nulo("number", "Máximo del eje Y."),
+      }),
+    },
+    {
       name: "crear_hoja",
       description: "Crea una hoja nueva con ese nombre. Si ya existe, avisa y no la duplica.",
       input_schema: objeto({ nombre: s("Nombre de la hoja (máx. 31 caracteres, sin : \\ / ? * [ ]).") }),
@@ -127,6 +210,36 @@ function exigirHojaYRango(e: Record<string, unknown>, maximo: number): string | 
   return null;
 }
 
+function rangoValido(v: unknown): boolean {
+  if (!esTexto(v)) return false;
+  try {
+    analizarRango(v);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function validarAncla(v: unknown, obligatoria: boolean): string | null {
+  if (v === null || v === undefined) return obligatoria ? "Falta «celda_ancla»." : null;
+  if (!rangoValido(v) || tamano(analizarRango(v as string)).celdas !== 1) return `«celda_ancla» debe ser una sola celda, p. ej. H3 (recibí ${String(v)}).`;
+  return null;
+}
+
+function validarSeries(v: unknown, obligatoria: boolean): string | null {
+  if (!Array.isArray(v) || (obligatoria && v.length === 0)) return "«series» debe ser una lista con al menos una serie.";
+  if (v.length > LIMITES.series) return `Máximo ${LIMITES.series} series por gráfica.`;
+  for (const [i, s] of v.entries()) {
+    const serie = s as Record<string, unknown>;
+    if (!esTexto(serie?.nombre)) return `La serie ${i + 1} no tiene nombre.`;
+    if (!rangoValido(serie.rango_y)) return `La serie «${serie.nombre}» tiene un rango_y no válido: ${String(serie.rango_y)}.`;
+    if (serie.rango_x !== null && serie.rango_x !== undefined && !rangoValido(serie.rango_x)) {
+      return `La serie «${serie.nombre}» tiene un rango_x no válido: ${String(serie.rango_x)}.`;
+    }
+  }
+  return null;
+}
+
 /** Devuelve null si la entrada es válida, o el motivo del rechazo. */
 export function validar(nombre: string, entrada: unknown, paquete: Paquete): string | null {
   if (typeof entrada !== "object" || entrada === null || Array.isArray(entrada)) return "La entrada debe ser un objeto.";
@@ -149,6 +262,21 @@ export function validar(nombre: string, entrada: unknown, paquete: Paquete): str
     }
     case "dar_formato":
       return exigirHojaYRango(e, LIMITES.formato);
+    case "crear_grafica": {
+      if (!esTexto(e.hoja)) return "Falta «hoja».";
+      if (!TIPOS_GRAFICA.includes(e.tipo as TipoGrafica)) return `Tipo de gráfica no válido: ${String(e.tipo)}.`;
+      if (!esTexto(e.titulo)) return "Falta «titulo».";
+      const ancla = validarAncla(e.celda_ancla, true);
+      if (ancla) return ancla;
+      return validarSeries(e.series, true);
+    }
+    case "editar_grafica": {
+      if (!esTexto(e.hoja)) return "Falta «hoja».";
+      if (!esTexto(e.nombre_grafica)) return "Falta «nombre_grafica».";
+      const ancla = validarAncla(e.celda_ancla, false);
+      if (ancla) return ancla;
+      return e.series === null || e.series === undefined ? null : validarSeries(e.series, true);
+    }
     case "crear_hoja":
       if (!esTexto(e.nombre)) return "Falta «nombre».";
       if (e.nombre.length > 31 || /[:\\/?*[\]]/.test(e.nombre)) return "Nombre de hoja no válido (máx. 31 caracteres, sin : \\ / ? * [ ]).";
@@ -164,6 +292,26 @@ const OPCIONES_FORMATO: (keyof OpcionesFormato)[] = [
   "formato_numero", "negrita", "cursiva", "color_letra", "relleno", "fuente", "tamano_letra",
   "bordes", "alineacion", "ajustar_texto", "ancho_columna", "autoajustar_columnas", "combinar",
 ];
+
+function opcionesGrafica(e: Record<string, any>): OpcionesGrafica {
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const t = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+  return {
+    titulo: t(e.titulo),
+    titulo_eje_x: t(e.titulo_eje_x),
+    titulo_eje_y: t(e.titulo_eje_y),
+    series: Array.isArray(e.series)
+      ? e.series.map((s: any) => ({ nombre: String(s.nombre), rango_x: t(s.rango_x), rango_y: String(s.rango_y) }))
+      : null,
+    celda_ancla: t(e.celda_ancla),
+    ancho: n(e.ancho),
+    alto: n(e.alto),
+    x_min: n(e.x_min),
+    x_max: n(e.x_max),
+    y_min: n(e.y_min),
+    y_max: n(e.y_max),
+  };
+}
 
 /** Ejecuta una herramienta ya validada. Lanza Error si falla (el mensaje se le devuelve a Claude). */
 export async function despachar(nombre: string, entrada: unknown, manos: Manos, paquete: Paquete): Promise<string> {
@@ -183,6 +331,10 @@ export async function despachar(nombre: string, entrada: unknown, manos: Manos, 
     }
     case "crear_hoja":
       return manos.crearHoja(e.nombre.trim());
+    case "crear_grafica":
+      return manos.crearGrafica(e.hoja, e.tipo, opcionesGrafica(e));
+    case "editar_grafica":
+      return manos.editarGrafica(e.hoja, e.nombre_grafica, opcionesGrafica(e));
     case "consultar_referencia":
       return paquete.fichas[e.nombre];
     default:

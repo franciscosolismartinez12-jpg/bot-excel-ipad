@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { definiciones } from "./herramientas.ts";
 import { promptDeSistema, type Paquete } from "./paquete.ts";
-import { ErrorApi, type Conversacion, type Respuesta, type ResultadoHerramienta } from "./tipos.ts";
+import { ErrorApi, type Conversacion, type Imagen, type Respuesta, type ResultadoHerramienta } from "./tipos.ts";
 
 export const MODELO = "claude-opus-5-5";
 const BETA_RESPALDO = "server-side-fallback-2026-07-01";
@@ -33,8 +33,19 @@ export class ConscienciaClaude implements Conversacion {
     this.herramientas = definiciones(paquete);
   }
 
-  iniciar(textoInicial: string): void {
-    this.mensajes = [{ role: "user", content: [{ type: "text", text: textoInicial }] }];
+  iniciar(textoInicial: string, imagenes: Imagen[] = []): void {
+    this.mensajes = [
+      {
+        role: "user",
+        content: [
+          ...imagenes.map((im) => ({
+            type: "image" as const,
+            source: { type: "base64" as const, media_type: im.tipo, data: im.datos },
+          })),
+          { type: "text" as const, text: textoInicial },
+        ],
+      },
+    ];
   }
 
   responder(resultados: ResultadoHerramienta[]): void {

@@ -6,16 +6,16 @@
   <!-- GitHub Pages no permite cabeceras: la política de seguridad va aquí. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com https://*.microsoft.com https://*.office.net https://*.office.com; connect-src 'self' https://api.anthropic.com https://*.microsoft.com https://*.office.net https://*.office.com https://*.live.com https://*.microsoftonline.com https://*.oaspapps.com; frame-src https://*.microsoft.com https://*.office.net https://*.office.com https://*.live.com https://*.oaspapps.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; font-src 'self' https: data:; object-src 'none'; base-uri 'self'" />
   <title>Bot Excel iPad</title>
-  <link rel="stylesheet" href="assets/estilos-e5a0d1cf57.css" />
+  <link rel="stylesheet" href="assets/estilos-e37a5f40cb.css" />
   <!-- El código propio va primero para que la consola capture cualquier fallo al cargar office.js. -->
-  <script src="assets/app-59d2b452ae.js"></script>
+  <script src="assets/app-b13a99d486.js"></script>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 </head>
 <body>
   <header class="fijo">
     <div class="fila">
       <h1>Bot Excel iPad</h1>
-      <span class="sub">v<span id="version">0.1.2</span></span>
+      <span class="sub">v<span id="version">0.2.0</span></span>
     </div>
     <div class="fila botones">
       <button id="btn-ejecutar" class="principal">Ejecutar</button>
@@ -29,6 +29,11 @@
     <p id="nota" class="nota"></p>
     <p id="contadores" class="ayuda"></p>
     <div id="resultado" class="resultado" hidden></div>
+    <label class="archivo">📷 Adjuntar foto(s) del problema (opcional)
+      <input id="imagenes" type="file" accept="image/*" multiple />
+    </label>
+    <div id="lista-imagenes" class="miniaturas"></div>
+    <button id="btn-quitar-imagenes" class="secundario" hidden>Quitar fotos</button>
     <label class="etiqueta" for="instruccion">Instrucción adicional (opcional)</label>
     <textarea id="instruccion" rows="2" placeholder="Ej.: resuelve solo la hoja Helmert. Si lo dejas vacío, el bot cumple los objetivos del libro, revisa o resuelve."></textarea>
     <p class="ayuda">Mientras trabaja, deja Excel al frente: si cambias de app, el bot se pausa y sigue al volver.</p>
