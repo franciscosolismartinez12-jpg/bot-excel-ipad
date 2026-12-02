@@ -112,6 +112,7 @@ function mostrarPaquete(): void {
 // --- Bitácora -----------------------------------------------------------------------------
 
 const claveBitacora = (url: string) => `bitacora::${url}`;
+const claveImagenes = (url: string) => `imagenes::${url}`;
 
 function urlLibro(): string {
   try {
@@ -131,7 +132,10 @@ async function guardarBitacora(b: Bitacora): Promise<void> {
     lista = [];
   }
   lista = [b.url, ...lista.filter((u) => u !== b.url)];
-  for (const viejo of lista.slice(3)) await idbBorrar(claveBitacora(viejo)).catch(() => undefined);
+  for (const viejo of lista.slice(3)) {
+    await idbBorrar(claveBitacora(viejo)).catch(() => undefined);
+    await idbBorrar(claveImagenes(viejo)).catch(() => undefined);
+  }
   guardar("bitacoras", JSON.stringify(lista.slice(0, 3)));
 }
 
@@ -211,6 +215,16 @@ async function ejecutar(reanudar: boolean): Promise<void> {
       return;
     }
     b = nuevaBitacora(url, $<HTMLTextAreaElement>("instruccion").value, new Date().toISOString());
+    // Las fotos se guardan con la ejecución: si el panel se cierra, Reanudar las vuelve a mandar
+    // (prueba del 1 dic 2026: sin esto, la reanudación se quedó sin enunciado).
+    await idbPoner(claveImagenes(url), imagenes).catch((e) => consola.aviso("No se pudieron guardar las fotos para reanudar:", e));
+  } else if (!imagenes.length) {
+    const guardadas = await idbLeer<Imagen[]>(claveImagenes(url)).catch(() => undefined);
+    if (guardadas?.length) {
+      imagenes = guardadas;
+      mostrarImagenes();
+      consola.info(`Reanudación con ${guardadas.length} foto(s) guardada(s) de la ejecución anterior.`);
+    }
   }
 
   const manos = new ManosExcel();

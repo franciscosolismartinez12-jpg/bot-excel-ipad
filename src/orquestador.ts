@@ -90,7 +90,9 @@ export function nuevaBitacora(url: string, instruccion: string, ahoraIso: string
 export function extraerNota(texto: string, razonamiento: string): string | null {
   const m = /^\s*NOTA\s*:\s*(.+)$/im.exec(texto);
   if (m) return m[1].trim();
+  // El resumen de razonamiento puede venir en inglés: solo se usa si no hay ningún texto.
   const resumen = (texto || razonamiento).replace(/\s+/g, " ").trim();
+  if (!texto.trim() && resumen) return `(razonamiento) ${resumen.slice(0, 200)}`;
   return resumen ? resumen.slice(0, 300) : null;
 }
 
