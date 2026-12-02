@@ -61,18 +61,28 @@ export const LIMITES = { leer: 5000, escribir: 500, formato: 2000, series: 10 };
 export const ESCRIBEN = new Set(["escribir_celdas", "dar_formato", "crear_hoja", "crear_grafica", "editar_grafica"]);
 
 const s = (description: string) => ({ type: "string", description });
-const nulo = (tipo: string | string[], description: string) => ({
-  type: Array.isArray(tipo) ? [...tipo, "null"] : [tipo, "null"],
-  description,
-});
+/**
+ * Opción que se puede omitir («no cambiar»). La API limita a 16 los parámetros con unión de tipos
+ * (null incluido) en herramientas estrictas, así que las opciones van sin null y fuera de «required»;
+ * esas herramientas no son estrictas y su entrada se valida aquí.
+ */
+const opc = (tipo: string, description: string) => ({ type: tipo, description });
 
 export function definiciones(paquete: Paquete) {
-  const objeto = (properties: Record<string, unknown>) => ({
+  const objeto = (properties: Record<string, unknown>, requeridos: string[] = Object.keys(properties)) => ({
     type: "object",
     properties,
-    required: Object.keys(properties),
+    required: requeridos,
     additionalProperties: false,
   });
+  const serie = objeto(
+    {
+      nombre: s("Nombre de la serie para la leyenda."),
+      rango_x: opc("string", 'Rango de X, p. ej. "Calculos!B5:B30" (omítelo en lineas/columnas/barras).'),
+      rango_y: s('Rango de Y, p. ej. "Calculos!C5:C30".'),
+    },
+    ["nombre", "rango_y"],
+  );
   return [
     {
       name: "leer_libro",
@@ -101,82 +111,73 @@ export function definiciones(paquete: Paquete) {
     },
     {
       name: "dar_formato",
-      description: `Da formato a un rango (máximo ${LIMITES.formato} celdas). Cada opción en null significa «no cambiar».`,
-      input_schema: objeto({
-        hoja: s("Nombre exacto de la hoja."),
-        rango: s("Rango en notación A1."),
-        formato_numero: nulo("string", 'Código de formato invariante, p. ej. "0", "0.000", "@" para texto.'),
-        negrita: nulo("boolean", "Negrita."),
-        cursiva: nulo("boolean", "Cursiva."),
-        color_letra: nulo("string", "Color de letra en hexadecimal, p. ej. #1F3864."),
-        relleno: nulo("string", 'Color de relleno en hexadecimal, o "ninguno" para quitarlo.'),
-        fuente: nulo("string", "Nombre de la fuente, p. ej. Arial."),
-        tamano_letra: nulo("number", "Tamaño de letra en puntos."),
-        // La API no acepta «enum» junto con una lista de tipos: el null va como alternativa aparte.
-        bordes: { anyOf: [{ type: "string", enum: ["ninguno", "contorno", "todos", "inferior"] }, { type: "null" }], description: "Bordes." },
-        alineacion: { anyOf: [{ type: "string", enum: ["izquierda", "centro", "derecha"] }, { type: "null" }], description: "Alineación horizontal." },
-        ajustar_texto: nulo("boolean", "Ajustar texto."),
-        ancho_columna: nulo("number", "Ancho de las columnas del rango, en puntos."),
-        autoajustar_columnas: nulo("boolean", "Autoajustar el ancho de las columnas."),
-        combinar: nulo("boolean", "true combina el rango; false lo separa."),
-      }),
+      description: `Da formato a un rango (máximo ${LIMITES.formato} celdas). Incluye solo las opciones que quieras cambiar.`,
+      input_schema: objeto(
+        {
+          hoja: s("Nombre exacto de la hoja."),
+          rango: s("Rango en notación A1."),
+          formato_numero: opc("string", 'Código de formato invariante, p. ej. "0", "0.000", "@" para texto.'),
+          negrita: opc("boolean", "Negrita."),
+          cursiva: opc("boolean", "Cursiva."),
+          color_letra: opc("string", "Color de letra en hexadecimal, p. ej. #1F3864."),
+          relleno: opc("string", 'Color de relleno en hexadecimal, o "ninguno" para quitarlo.'),
+          fuente: opc("string", "Nombre de la fuente, p. ej. Arial."),
+          tamano_letra: opc("number", "Tamaño de letra en puntos."),
+          bordes: { type: "string", enum: ["ninguno", "contorno", "todos", "inferior"], description: "Bordes." },
+          alineacion: { type: "string", enum: ["izquierda", "centro", "derecha"], description: "Alineación horizontal." },
+          ajustar_texto: opc("boolean", "Ajustar texto."),
+          ancho_columna: opc("number", "Ancho de las columnas del rango, en puntos."),
+          autoajustar_columnas: opc("boolean", "Autoajustar el ancho de las columnas."),
+          combinar: opc("boolean", "true combina el rango; false lo separa."),
+        },
+        ["hoja", "rango"],
+      ),
     },
     {
       name: "crear_grafica",
       description:
         "Crea una gráfica con series explícitas. Para dibujar figuras (sección de un canal, perfiles, esquemas) escribe antes una tabla de coordenadas X,Y " +
         "y usa «dispersion_solo_lineas». Lleva siempre título, títulos de ejes con unidades y leyenda; las líneas de cuadrícula se ponen solas.",
-      input_schema: objeto({
-        hoja: s("Hoja donde se coloca la gráfica."),
-        tipo: { type: "string", enum: [...TIPOS_GRAFICA], description: "dispersion_* para X numérico; lineas/columnas/barras para categorías." },
-        series: {
-          type: "array",
-          description: `Series (máximo ${LIMITES.series}).`,
-          items: objeto({
-            nombre: s("Nombre de la serie para la leyenda."),
-            rango_x: nulo("string", 'Rango de X, p. ej. "Calculos!B5:B30" (null en lineas/columnas/barras).'),
-            rango_y: s('Rango de Y, p. ej. "Calculos!C5:C30".'),
-          }),
+      input_schema: objeto(
+        {
+          hoja: s("Hoja donde se coloca la gráfica."),
+          tipo: { type: "string", enum: [...TIPOS_GRAFICA], description: "dispersion_* para X numérico; lineas/columnas/barras para categorías." },
+          series: { type: "array", description: `Series (máximo ${LIMITES.series}).`, items: serie },
+          titulo: s("Título de la gráfica."),
+          titulo_eje_x: opc("string", "Título del eje X con unidad, p. ej. «b [m]»."),
+          titulo_eje_y: opc("string", "Título del eje Y con unidad."),
+          celda_ancla: s("Celda donde va la esquina superior izquierda, p. ej. H3, sin tapar datos."),
+          ancho: opc("number", "Ancho en puntos (por defecto 360)."),
+          alto: opc("number", "Alto en puntos (por defecto 216)."),
+          x_min: opc("number", "Mínimo del eje X (omítelo para automático)."),
+          x_max: opc("number", "Máximo del eje X."),
+          y_min: opc("number", "Mínimo del eje Y."),
+          y_max: opc("number", "Máximo del eje Y."),
         },
-        titulo: s("Título de la gráfica."),
-        titulo_eje_x: nulo("string", "Título del eje X con unidad, p. ej. «b [m]»."),
-        titulo_eje_y: nulo("string", "Título del eje Y con unidad."),
-        celda_ancla: s("Celda donde va la esquina superior izquierda, p. ej. H3, sin tapar datos."),
-        ancho: nulo("number", "Ancho en puntos (por defecto 360)."),
-        alto: nulo("number", "Alto en puntos (por defecto 216)."),
-        x_min: nulo("number", "Mínimo del eje X (null = automático)."),
-        x_max: nulo("number", "Máximo del eje X."),
-        y_min: nulo("number", "Mínimo del eje Y."),
-        y_max: nulo("number", "Máximo del eje Y."),
-      }),
+        ["hoja", "tipo", "series", "titulo", "celda_ancla"],
+      ),
     },
     {
       name: "editar_grafica",
-      description: "Cambia una gráfica existente (por su nombre, que aparece en leer_libro). Cada opción en null significa «no cambiar»; series reemplaza todas.",
-      input_schema: objeto({
-        hoja: s("Hoja de la gráfica."),
-        nombre_grafica: s("Nombre de la gráfica."),
-        titulo: nulo("string", "Título."),
-        titulo_eje_x: nulo("string", "Título del eje X."),
-        titulo_eje_y: nulo("string", "Título del eje Y."),
-        series: {
-          anyOf: [
-            {
-              type: "array",
-              items: objeto({ nombre: s("Nombre."), rango_x: nulo("string", "Rango de X."), rango_y: s("Rango de Y.") }),
-            },
-            { type: "null" },
-          ],
-          description: "Nuevas series (reemplazan todas) o null.",
+      description: "Cambia una gráfica existente (por su nombre, que aparece en leer_libro). Incluye solo lo que quieras cambiar; «series» reemplaza todas.",
+      input_schema: objeto(
+        {
+          hoja: s("Hoja de la gráfica."),
+          nombre_grafica: s("Nombre de la gráfica."),
+          titulo: opc("string", "Título."),
+          titulo_eje_x: opc("string", "Título del eje X."),
+          titulo_eje_y: opc("string", "Título del eje Y."),
+          series: { type: "array", description: "Nuevas series (reemplazan todas).", items: serie },
+          celda_ancla: opc("string", "Nueva posición."),
+          ancho: opc("number", "Ancho en puntos."),
+          alto: opc("number", "Alto en puntos."),
+          x_min: opc("number", "Mínimo del eje X."),
+          x_max: opc("number", "Máximo del eje X."),
+          y_min: opc("number", "Mínimo del eje Y."),
+          y_max: opc("number", "Máximo del eje Y."),
         },
-        celda_ancla: nulo("string", "Nueva posición."),
-        ancho: nulo("number", "Ancho en puntos."),
-        alto: nulo("number", "Alto en puntos."),
-        x_min: nulo("number", "Mínimo del eje X."),
-        x_max: nulo("number", "Máximo del eje X."),
-        y_min: nulo("number", "Mínimo del eje Y."),
-        y_max: nulo("number", "Máximo del eje Y."),
-      }),
+        ["hoja", "nombre_grafica"],
+      ),
     },
     {
       name: "crear_hoja",
@@ -190,7 +191,12 @@ export function definiciones(paquete: Paquete) {
         nombre: { type: "string", enum: paquete.indice.map((e) => e.nombre), description: "Nombre de la ficha del índice." },
       }),
     },
-  ].map((h) => ({ ...h, strict: true }));
+  ].map((h) => {
+    // Estricta solo si no tiene opciones omitibles (las que sí, se validan con validar()).
+    const esquema = h.input_schema as { properties: Record<string, unknown>; required: string[] };
+    const estricta = esquema.required.length === Object.keys(esquema.properties).length;
+    return estricta ? { ...h, strict: true } : h;
+  });
 }
 
 // --- Validación (el flujo de entrada no garantiza el esquema) ---------------------------

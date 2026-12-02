@@ -64,10 +64,18 @@ describe("libroTexto", () => {
 });
 
 describe("herramientas", () => {
-  it("las definiciones son estrictas y exigen todas sus propiedades", () => {
+  it("los esquemas respetan los límites de la API", () => {
+    // Error real del 1 dic 2026: máximo 16 parámetros con unión de tipos (null incluido).
+    const uniones = (esquema: any): number => {
+      if (!esquema || typeof esquema !== "object") return 0;
+      const propio = Array.isArray(esquema.type) || esquema.anyOf ? 1 : 0;
+      const hijos = [...Object.values(esquema.properties ?? {}), esquema.items, ...(esquema.anyOf ?? [])];
+      return propio + hijos.reduce((n: number, h) => n + uniones(h), 0);
+    };
+    const total = (definiciones(paquete) as any[]).reduce((n, d) => n + uniones(d.input_schema), 0);
+    assert.ok(total <= 16, `${total} parámetros con unión de tipos (máximo 16)`);
     for (const d of definiciones(paquete) as any[]) {
-      assert.equal(d.strict, true);
-      assert.deepEqual([...d.input_schema.required].sort(), Object.keys(d.input_schema.properties).sort());
+      if (d.strict) assert.deepEqual([...d.input_schema.required].sort(), Object.keys(d.input_schema.properties).sort());
       assert.equal(d.input_schema.additionalProperties, false);
       // La API rechaza «enum» junto a una lista de tipos (error real del 1 dic 2026).
       for (const [nombre, p] of Object.entries(d.input_schema.properties) as [string, any][]) {
