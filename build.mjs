@@ -18,7 +18,8 @@ const resultado = await esbuild.build({
   target: ["safari16"],
   platform: "browser",
   write: false,
-  define: { __VERSION__: JSON.stringify(VERSION) },
+  // PACKAGE_VERSION: sin esto, MathJax usa eval("require") para leer su versión, y la CSP lo bloquea.
+  define: { __VERSION__: JSON.stringify(VERSION), PACKAGE_VERSION: JSON.stringify("3.2.1") },
   legalComments: "none",
 });
 const js = resultado.outputFiles[0].contents;

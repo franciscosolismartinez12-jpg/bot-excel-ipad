@@ -108,6 +108,11 @@ describe("herramientas", () => {
     assert.match(validar("crear_grafica", { ...base, series: [{ nombre: "x", rango_x: null, rango_y: "zz" }] }, paquete)!, /rango_y/);
     assert.equal(validar("editar_grafica", { hoja: "Canal", nombre_grafica: "Gráfico 1", series: null, celda_ancla: null }, paquete), null);
   });
+  it("valida ecuaciones", () => {
+    assert.equal(validar("escribir_ecuacion", { hoja: "Canal", celda: "A20", latex: "y_c=\\sqrt[3]{q^2/g}" }, paquete), null);
+    assert.match(validar("escribir_ecuacion", { hoja: "Canal", celda: "A20:B21", latex: "x" }, paquete)!, /una sola celda/);
+    assert.match(validar("escribir_ecuacion", { hoja: "Canal", celda: "A20", latex: "" }, paquete)!, /latex/);
+  });
 });
 
 // --- Orquestador con conversación y Excel falsos --------------------------------------------

@@ -2,6 +2,7 @@
 
 import type { Celda, Manos, OpcionesFormato, OpcionesGrafica, SerieGrafica, TipoGrafica } from "./herramientas.ts";
 import { textoDeRango, textoDelLibro, type DatosHoja } from "./libroTexto.ts";
+import { latexAPng } from "./ecuaciones.ts";
 
 const LIMITE_MS = 20_000;
 const MAX_VALORES_DEVUELTOS = 500;
@@ -91,10 +92,11 @@ export class ManosExcel implements Manos {
         const hojas = ctx.workbook.worksheets;
         hojas.load("items/name");
         await ctx.sync();
-        const usados = hojas.items.map((h) => ({ hoja: h, usado: h.getUsedRangeOrNullObject(), graficas: h.charts }));
+        const usados = hojas.items.map((h) => ({ hoja: h, usado: h.getUsedRangeOrNullObject(), graficas: h.charts, formas: h.shapes }));
         for (const u of usados) {
           u.usado.load(["address", "cellCount"]);
           u.graficas.load("items/name,items/chartType,items/title/text");
+          u.formas.load("items/name");
         }
         await ctx.sync();
         // Solo se cargan celdas de hojas razonables; las enormes van en resumen con menos datos.
@@ -109,7 +111,10 @@ export class ManosExcel implements Manos {
             valores: vacia ? [] : u.usado.values,
             tipos: vacia ? [] : (u.usado.valueTypes as string[][]),
             formatos: vacia ? [] : (u.usado.numberFormat as string[][]),
-            graficas: u.graficas.items.map((g) => `${g.name}: ${g.chartType}, título «${g.title.text ?? ""}»`),
+            graficas: [
+              ...u.graficas.items.map((g) => `${g.name}: ${g.chartType}, título «${g.title.text ?? ""}»`),
+              ...u.formas.items.filter((f) => f.name.startsWith("ec ")).map((f) => `Ecuación (imagen) en ${f.name.slice(3)}`),
+            ],
             combinadas: [],
           };
         });
@@ -260,6 +265,51 @@ export class ManosExcel implements Manos {
         return `Gráfica «${nombre}» actualizada.`;
       }),
       "editar_grafica",
+    );
+  }
+
+  async escribirEcuacion(nombreHoja: string, celda: string, latex: string): Promise<string> {
+    const { png, anchoPx, altoPx } = await latexAPng(latex);
+    const anchoPt = anchoPx * 0.75; // 1 px de pantalla = 0.75 pt
+    const altoPt = altoPx * 0.75;
+    return conLimite(
+      Excel.run(async (ctx) => {
+        const hoja = await hojaExistente(ctx, nombreHoja);
+        const nombre = `ec ${celda.toUpperCase()}`;
+        hoja.shapes.load("items/name");
+        const ancla = hoja.getRange(celda);
+        ancla.load(["left", "top", "height", "address"]);
+        const columnas = Array.from({ length: 26 }, (_, i) => {
+          const c = ancla.getOffsetRange(0, i);
+          c.load(["width", "address"]);
+          return c;
+        });
+        await ctx.sync();
+        for (const previa of hoja.shapes.items.filter((s) => s.name === nombre)) previa.delete();
+
+        const forma = hoja.shapes.addImage(png);
+        forma.name = nombre;
+        forma.lockAspectRatio = true;
+        forma.width = anchoPt;
+        forma.height = altoPt;
+        forma.left = ancla.left + 2;
+        forma.top = ancla.top + 2;
+        if (ancla.height < altoPt + 4) ancla.format.rowHeight = altoPt + 4;
+        await ctx.sync();
+
+        let acumulado = 0;
+        let cubiertas = 0;
+        while (cubiertas < columnas.length && acumulado < anchoPt + 4) acumulado += columnas[cubiertas++].width;
+        const ultima = columnas[Math.max(0, cubiertas - 1)].address.split("!").pop();
+        const libre = columnas[Math.min(cubiertas, columnas.length - 1)].address.split("!").pop();
+        const inicio = ancla.address.split("!").pop();
+        return (
+          `Ecuación insertada en ${nombreHoja}!${inicio}; cubre ${inicio}:${ultima} ` +
+          `(alto de fila ${Math.max(ancla.height, altoPt + 4).toFixed(0)} pt). Primera celda libre a la derecha: ${libre}. ` +
+          "No escribas en las celdas que cubre."
+        );
+      }),
+      "escribir_ecuacion",
     );
   }
 

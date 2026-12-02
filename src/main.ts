@@ -11,6 +11,7 @@ import { Orquestador, TOPES_POR_DEFECTO, nuevaBitacora, type Bitacora, type Tope
 import { analizarPaquete, type Paquete } from "./paquete.ts";
 import { costoUsd } from "./precios.ts";
 import { MAX_IMAGENES, reducirImagen } from "./imagenes.ts";
+import { latexAPng } from "./ecuaciones.ts";
 import type { Imagen } from "./tipos.ts";
 
 declare const __VERSION__: string;
@@ -394,6 +395,17 @@ function prepararInterfaz(): void {
   alPulsar("btn-edicion", pruebas.celdaEnEdicion, true);
   alPulsar("btn-cuota-ls", pruebas.cuotaLocalStorage);
   alPulsar("btn-cuota-idb", pruebas.cuotaIndexedDB);
+  alPulsar("btn-ecuacion", async () => {
+    const t0 = performance.now();
+    const { png, anchoPx, altoPx } = await latexAPng("Q=\\frac{1}{n}\\,A\\,R_h^{2/3}\\,S_0^{1/2} \\qquad y_c=\\sqrt[3]{\\frac{q^2}{g}}");
+    const img = document.createElement("img");
+    img.src = `data:image/png;base64,${png}`;
+    img.style.width = `${anchoPx}px`;
+    img.style.height = `${altoPx}px`;
+    img.style.background = "#fff";
+    $("muestra-ecuacion").replaceChildren(img);
+    consola.info(`Ecuación dibujada en ${((performance.now() - t0) / 1000).toFixed(2)} s (${anchoPx}×${altoPx} px).`);
+  });
 
   vigilarCongelamiento();
 }

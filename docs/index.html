@@ -8,14 +8,14 @@
   <title>Bot Excel iPad</title>
   <link rel="stylesheet" href="assets/estilos-e37a5f40cb.css" />
   <!-- El código propio va primero para que la consola capture cualquier fallo al cargar office.js. -->
-  <script src="assets/app-28a2b0e38d.js"></script>
+  <script src="assets/app-259325ef47.js"></script>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 </head>
 <body>
   <header class="fijo">
     <div class="fila">
       <h1>Bot Excel iPad</h1>
-      <span class="sub">v<span id="version">0.2.2</span></span>
+      <span class="sub">v<span id="version">0.3.0</span></span>
     </div>
     <div class="fila botones">
       <button id="btn-ejecutar" class="principal">Ejecutar</button>
@@ -93,6 +93,8 @@
     <button id="btn-edicion">Prueba de celda en edición</button>
     <button id="btn-cuota-ls">Medir cuota de localStorage</button>
     <button id="btn-cuota-idb">Medir cuota de IndexedDB</button>
+    <button id="btn-ecuacion">Probar ecuación (dibujo en el panel)</button>
+    <div id="muestra-ecuacion" class="miniaturas"></div>
   </details>
 </body>
 </html>
