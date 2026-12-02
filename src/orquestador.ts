@@ -65,8 +65,7 @@ export function mensajeAcomodo(problemas: string[]): string {
     "Revisión del acomodo (medida por el panel con las posiciones reales en la hoja):\n" +
     problemas.map((p) => `- ${p}`).join("\n") +
     "\nCorrige SOLO el acomodo, sin cambiar cálculos: mueve gráficas con editar_grafica (otra celda_ancla según la regla de ubicación); " +
-    "si una ecuación tapa celdas, escríbela en otra celda libre con escribir_ecuacion y borra la anterior con borrar_ecuacion, o mueve el " +
-    "contenido tapado; ensancha columnas con «###» con dar_formato (autoajustar_columnas). Al acabar responde TERMINADO: con una línea de lo que corregiste."
+    "ensancha columnas con «###» con dar_formato (autoajustar_columnas). Al acabar responde TERMINADO: con una línea de lo que corregiste."
   );
 }
 

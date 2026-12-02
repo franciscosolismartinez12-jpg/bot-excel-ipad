@@ -6,6 +6,7 @@ import { latexAPng } from "./ecuaciones.ts";
 import { columnaALetras } from "./a1.ts";
 
 const LIMITE_MS = 20_000;
+export const HOJA_DESARROLLO = "Desarrollo";
 const MAX_VALORES_DEVUELTOS = 500;
 
 function conLimite<T>(promesa: Promise<T>, que: string): Promise<T> {
@@ -164,6 +165,9 @@ export class ManosExcel implements Manos {
               ...u.formas.items
                 .filter((f) => f.name.startsWith("ec "))
                 .map((f) => `Ecuación (imagen) en ${f.name.slice(3)}: ${f.altTextDescription || "(LaTeX no guardado)"}`),
+              ...u.formas.items
+                .filter((f) => f.name.startsWith("dv "))
+                .map((f) => `Paso ${Number(f.name.slice(3))} del desarrollo: ${f.altTextDescription || "(LaTeX no guardado)"}`),
             ],
             combinadas: [],
           };
@@ -481,6 +485,61 @@ export class ManosExcel implements Manos {
         return problemas;
       }),
       "revisar acomodo",
+    );
+  }
+
+  /**
+   * Memoria de cálculo: cada llamada agrega un paso (imagen de la ecuación) en la hoja «Desarrollo»,
+   * debajo del anterior. Solo usa coordenadas de las propias imágenes: en el iPad las posiciones de
+   * imágenes y celdas no coinciden (pruebas del 1 dic 2026), así que nada se ancla a una celda.
+   */
+  async agregarDesarrollo(latex: string): Promise<string> {
+    const { png, anchoPx, altoPx } = await latexAPng(latex);
+    return conLimite(
+      Excel.run(async (ctx) => {
+        let hoja = ctx.workbook.worksheets.getItemOrNullObject(HOJA_DESARROLLO);
+        await ctx.sync();
+        if (hoja.isNullObject) {
+          hoja = ctx.workbook.worksheets.add(HOJA_DESARROLLO);
+          await ctx.sync();
+        }
+        hoja.shapes.load("items/name,items/top,items/height");
+        await ctx.sync();
+        const pasos = hoja.shapes.items.filter((f) => f.name.startsWith("dv "));
+        const fondo = pasos.reduce((m, f) => Math.max(m, f.top + f.height), 0);
+        const n = pasos.length + 1;
+        const forma = hoja.shapes.addImage(png);
+        forma.name = `dv ${String(n).padStart(3, "0")}`;
+        forma.altTextDescription = latex;
+        await ctx.sync();
+        forma.lockAspectRatio = false;
+        forma.width = anchoPx * 0.75;
+        forma.height = altoPx * 0.75;
+        forma.lockAspectRatio = true;
+        forma.left = 12;
+        forma.top = fondo + (n === 1 ? 12 : 14);
+        await ctx.sync();
+        return `Paso ${n} agregado en la hoja «${HOJA_DESARROLLO}» (debajo del anterior).`;
+      }),
+      "escribir_desarrollo",
+    );
+  }
+
+  /** Borra toda la memoria de cálculo de la hoja «Desarrollo» (para rehacerla). */
+  async limpiarDesarrollo(): Promise<string> {
+    return conLimite(
+      Excel.run(async (ctx) => {
+        const hoja = ctx.workbook.worksheets.getItemOrNullObject(HOJA_DESARROLLO);
+        await ctx.sync();
+        if (hoja.isNullObject) return "No había hoja Desarrollo.";
+        hoja.shapes.load("items/name");
+        await ctx.sync();
+        const pasos = hoja.shapes.items.filter((f) => f.name.startsWith("dv "));
+        pasos.forEach((f) => f.delete());
+        await ctx.sync();
+        return `Borrados ${pasos.length} pasos de la hoja «${HOJA_DESARROLLO}».`;
+      }),
+      "limpiar_desarrollo",
     );
   }
 
