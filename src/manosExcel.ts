@@ -81,6 +81,41 @@ function aplicarOpciones(grafica: Excel.Chart, hoja: Excel.Worksheet, o: Opcione
   if (o.alto !== null) grafica.height = o.alto;
 }
 
+/**
+ * Vuelve a poner cada ecuación («ec <celda>») sobre su celda y con la fila a su medida.
+ * Hace falta porque Excel reajusta el alto de las filas al cambiar la fuente o escribir, y las
+ * imágenes no lo siguen: en la prueba del 1 dic 2026 quedaron varias filas más abajo, sobre las tablas.
+ */
+async function reacomodar(ctx: Excel.RequestContext, hoja: Excel.Worksheet): Promise<number> {
+  hoja.shapes.load("items/name,items/height");
+  await ctx.sync();
+  const ecuaciones = hoja.shapes.items.filter((f) => f.name.startsWith("ec "));
+  if (!ecuaciones.length) return 0;
+  const celdas = ecuaciones.map((f) => {
+    const r = hoja.getRange(f.name.slice(3));
+    r.load("height");
+    return r;
+  });
+  await ctx.sync();
+  ecuaciones.forEach((f, i) => {
+    if (celdas[i].height < f.height + 6) celdas[i].format.rowHeight = Math.min(409, f.height + 6);
+  });
+  await ctx.sync();
+  for (const r of celdas) r.load(["top", "left"]);
+  await ctx.sync();
+  ecuaciones.forEach((f, i) => {
+    f.top = celdas[i].top + 3;
+    f.left = celdas[i].left + 2;
+    try {
+      f.placement = "OneCell" as Excel.Placement; // que se muevan con su celda (ExcelApi 1.10)
+    } catch {
+      /* versión sin placement: basta con el reacomodo */
+    }
+  });
+  await ctx.sync();
+  return ecuaciones.length;
+}
+
 function cargarDatos(r: Excel.Range) {
   r.load(["address", "formulas", "values", "valueTypes", "numberFormat"]);
 }
@@ -151,6 +186,7 @@ export class ManosExcel implements Manos {
         await ctx.sync();
         r.load(["address", "values", "valueTypes", "formulas", "numberFormat"]);
         await ctx.sync();
+        await reacomodar(ctx, ctx.workbook.worksheets.getItem(hoja)); // escribir puede reajustar filas
         const errores: string[] = [];
         const tipos = r.valueTypes as string[][];
         const base = textoDeRango({ hoja, direccion: r.address, formulas: r.formulas, valores: r.values, tipos, formatos: r.numberFormat as string[][] });
@@ -221,6 +257,9 @@ export class ManosExcel implements Manos {
           await ctx.sync();
           hechos.push("columnas autoajustadas");
         }
+        // El cambio de fuente o de tamaño reajusta filas: las ecuaciones se vuelven a poner en su celda.
+        const reacomodadas = await reacomodar(ctx, ctx.workbook.worksheets.getItem(hoja));
+        if (reacomodadas) hechos.push(`${reacomodadas} ecuación(es) reacomodadas`);
         return `Formato aplicado a ${r.address}: ${hechos.join(", ") || "nada (todas las opciones en null)"}.`;
       }),
       "dar_formato",
@@ -304,8 +343,7 @@ export class ManosExcel implements Manos {
         const anchoReal = forma.width;
         const altoReal = forma.height;
         const altoFila = Math.min(409, Math.max(ancla.height, altoReal + 6));
-        ancla.format.rowHeight = altoFila;
-        await ctx.sync();
+        await reacomodar(ctx, hoja); // ajusta esta fila y vuelve a alinear todas las ecuaciones de la hoja
 
         let acumulado = 0;
         let cubiertas = 0;
@@ -320,6 +358,21 @@ export class ManosExcel implements Manos {
         );
       }),
       "escribir_ecuacion",
+    );
+  }
+
+  /** Al terminar una ejecución: realinea las ecuaciones de todas las hojas. */
+  async reacomodarEcuaciones(): Promise<number> {
+    return conLimite(
+      Excel.run(async (ctx) => {
+        const hojas = ctx.workbook.worksheets;
+        hojas.load("items/name");
+        await ctx.sync();
+        let total = 0;
+        for (const h of hojas.items) total += await reacomodar(ctx, h);
+        return total;
+      }),
+      "reacomodar ecuaciones",
     );
   }
 

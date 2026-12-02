@@ -253,6 +253,10 @@ async function ejecutar(reanudar: boolean): Promise<void> {
     $("estado").textContent = "Fallo inesperado; revisa la consola.";
   } finally {
     orquestador = null;
+    await manos
+      .reacomodarEcuaciones()
+      .then((n) => n && consola.info(`${n} ecuación(es) realineadas con su celda.`))
+      .catch((e) => consola.aviso("No se pudieron realinear las ecuaciones:", e));
     await bloqueo?.release().catch(() => undefined);
     bloqueo = null;
     $<HTMLButtonElement>("btn-ejecutar").disabled = false;
